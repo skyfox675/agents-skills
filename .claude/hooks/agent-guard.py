@@ -14,7 +14,6 @@ permission rules for anything that must never happen.
 import json
 import os
 import re
-import shlex
 import sys
 
 PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup", "deploy-watcher",
@@ -22,11 +21,10 @@ PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup"
 READERS = {"reviewer", "diagnostician"}
 GUARDED = PUSHERS | READERS | {"branch-ff"}
 
-OPERATORS = "();<>|&\n"
 SHELLS = {"bash", "sh", "zsh", "dash"}
 PRINTERS = {"echo", "printf", "grep", "rg"}  # their arguments are text, not a command
-HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$", re.S | re.M)
 
+APPROVAL = re.compile(r"event\W{1,3}APPROVE\b")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}
 AWS_VALUE_OPTIONS = {"--region", "--profile", "--output", "--query", "--endpoint-url", "--color",
@@ -36,46 +34,95 @@ COMMIT_VALUE_OPTIONS = {"-m", "--message", "-F", "--file", "-C", "-c", "-t", "--
                         "--author", "--date", "--trailer"}
 AWS_READS = re.compile(r"(get|batch-get|describe|list|lookup|filter|search|head|simulate|validate)-"
                        r"|(get|list|ls|tail|start-query|stop-query|query|scan|select|wait|help)$")
+AWS_SECRETS = re.compile(r"(batch-)?get-(.*-)?(secret-value|credentials|token|password|password-data)"
+                         r"(-(with|for)-.*)?$")
 FAST_FORWARD_ONLY = {"stash", "reset", "clean", "rebase", "merge", "push", "commit", "checkout",
                      "switch", "restore", "cherry-pick", "revert", "am", "worktree"}
 
 
-def words_of(text):
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=OPERATORS)
-    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
-    return list(lexer)
+class Reader:
+    """Splits a shell script into its simple commands, each a list of words. Covers quotes,
+    comments, redirects, heredocs, and the commands inside $(...) and backticks."""
 
+    def __init__(self, text):
+        self.text, self.at, self.commands, self.heredocs = text, 0, [], []
+        while self.at < len(text):
+            self.script(None)
 
-def simple_commands(text):
-    """Split a shell script into its simple commands, each a list of words."""
-    text = HEREDOC.sub(r"\1", text).replace("\\\n", " ")
-    try:
-        words = words_of(text)
-    except ValueError:  # an unmatched quote, often in a comment: read the lines that do parse
-        words = []
-        for line in text.split("\n"):
-            try:
-                words += words_of(line) + ["\n"]
-            except ValueError:
-                pass
-    command, redirect = [], False
-    for word in words + ["\n"]:
-        if word and set(word) <= set(OPERATORS):
-            redirect = bool(set(word) & set("<>"))
-            if not redirect and command:
-                yield command
-                command = []
-        elif redirect:  # the file a redirect points at
-            redirect = False
-        else:
-            command.append(word)
-            if "$(" in word:
-                yield from simple_commands(word.split("$(", 1)[1])
+    def take(self, pattern):
+        found = re.compile(pattern, re.S).match(self.text, self.at)
+        if found:
+            self.at = found.end()
+        return found
+
+    def script(self, closer):
+        """Read commands up to the closer: a bracket, a backtick, or None for the end."""
+        command, redirect = [], False
+        self.commands.append(command)
+        while self.at < len(self.text):
+            if closer and self.text[self.at] == closer:
+                self.at += 1
+                return
+            heredoc = self.take(r"<<-?[ \t]*(?!<)(['\"]?)([\w.-]+)\1")
+            if heredoc:
+                self.heredocs.append((heredoc.group(2), command))
+            elif self.take(r"\n"):
+                self.read_heredocs()
+                command, redirect = [], False
+                self.commands.append(command)
+            elif self.take(r"[<>]\("):
+                self.script(")")
+            elif self.take(r"&?[<>]+[&|]?"):
+                redirect = True
+            elif self.take(r"\("):
+                self.script(")")
+            elif self.take(r"[;&|)]"):
+                command, redirect = [], False
+                self.commands.append(command)
+            elif not self.take(r"(?:[ \t\r]|\\\n)+|#[^\n]*"):
+                word = self.word(closer)
+                if not redirect:  # else it is the file the redirect points at
+                    command.append(word)
+                redirect = False
+
+    def word(self, closer):
+        word = ""
+        while self.at < len(self.text) and self.text[self.at] != closer:
+            quoted = self.take(r"'([^']*)'?")
+            if quoted:
+                word += quoted.group(1)
+            elif self.take(r'"'):
+                while self.at < len(self.text) and not self.take(r'"'):
+                    word += self.piece()
+            elif re.match(r"[\s;&|()<>]", self.text[self.at]):
+                break
+            else:
+                word += self.piece()
+        return word
+
+    def piece(self):
+        """Read one character of a word, or a whole command substitution."""
+        if self.take(r"\$\((?!\()"):
+            self.script(")")
+            return "$()"
+        if self.take(r"`"):
+            self.script("`")
+            return "$()"
+        if self.take(r"\\\n"):
+            return ""
+        return self.take(r"\\?(.)|\\").group(1) or ""
+
+    def read_heredocs(self):
+        for end, command in self.heredocs:
+            body = self.take(r"(.*?)(?:^|(?<=\n))[ \t]*%s[ \t]*(?=\n|\Z)" % re.escape(end))
+            if body and any(os.path.basename(word) in SHELLS for word in command[:1]):
+                self.commands += Reader(body.group(1)).commands
+        self.heredocs = []
 
 
 def programs(text):
     """Yield (program, arguments) for each git, gh and aws call, wrapped ones included."""
-    for command in simple_commands(text):
+    for command in Reader(text).commands:
         while command and re.match(r"\w+=", command[0]):
             command = command[1:]
         if not command or os.path.basename(command[0]) in PRINTERS:
@@ -110,7 +157,7 @@ def has(args, option, letter=None, stop="", value_options=()):
             skip = False
         elif arg == "--":
             return False
-        elif arg == option:
+        elif arg == option or arg.startswith(option + "="):
             return True
         elif arg in value_options:
             skip = True
@@ -149,14 +196,15 @@ def git_problem(agent, args):
 
 def gh_problem(agent, args):
     args = after_options(args, GH_VALUE_OPTIONS)
-    call, args = args[:2], args[2:]
+    rest = after_options(args[1:], GH_VALUE_OPTIONS)
+    call, args = args[:1] + rest[:1], args[1:]
     if agent == "reviewer" and (
             (call == ["pr", "review"] and has(args, "--approve", "a", "bFR", {"-b", "--body"}))
-            or (call[:1] == ["api"] and "event=APPROVE" in args)):
+            or (call[:1] == ["api"] and any(APPROVAL.search(a) for a in args))):
         return "never approve a PR. Return the findings, or post them with --comment."
     if agent in READERS and call in (["pr", "create"], ["pr", "merge"]):
         return "this agent is read-only. Report what is needed instead."
-    if agent in PUSHERS and call == ["pr", "merge"] and "--admin" in args:
+    if agent in PUSHERS and call == ["pr", "merge"] and has(args, "--admin"):
         return "never merge past required checks or reviews. Arm auto-merge, or stop and report."
     if agent == "deploy-watcher" and call == ["pr", "revert"]:
         return "fix forward. This lane never reverts a merged change."
@@ -167,8 +215,11 @@ def aws_problem(agent, args):
     if agent != "diagnostician":
         return None
     args = after_options(args, AWS_VALUE_OPTIONS)
-    operation = (after_options(args[1:], AWS_VALUE_OPTIONS) or [""])[0]
-    if operation in ("get-secret-value", "batch-get-secret-value") or "--with-decryption" in args:
+    rest = after_options(args[1:], AWS_VALUE_OPTIONS) or [""]
+    operation, args = rest[0], rest[1:]
+    if (AWS_SECRETS.match(operation) or has(args, "--with-decryption")
+            or (operation.startswith("get-parameter") and any(a.startswith("--cli-input") for a in args))
+            or (operation == "get" and any(re.search("secret|token", a) for a in args))):
         return "secrets stay sealed. If the diagnosis needs the value, make it an operator action."
     if operation and not AWS_READS.match(operation):
         return "`%s` is not on this agent's list of read-only AWS calls. Make it an operator action." % operation

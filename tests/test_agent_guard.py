@@ -46,6 +46,18 @@ BLOCKED = {
         "gh pr merge 12 --admin --squash",
         "gh -R library/loans pr merge 12 --admin",
         HEREDOC + " --force",
+        "git commit -m ';' --no-verify",
+        "git commit -m \"a && b\" --no-verify",
+        "git push origin main &> push.log --force",
+        "echo `git push --force`",
+        "echo \"done: `git push --force`\"",
+        "echo $(basename $(git push --force))",
+        "(cd ../library; git push --force)",
+        "if git push --force; then echo done; fi",
+        "bash <<'EOF'\ngit push --force\nEOF",
+        "git status # it's fine\ngit push --force",
+        "gh pr -R library/loans merge 12 --admin",
+        "gh pr merge 12 --admin=true",
     ],
     "implementer": ["git reset --hard origin/main", "git rebase -i HEAD~3", "git push --force"],
     "deploy-watcher": ["git revert abc123", "gh pr revert 12"],
@@ -56,10 +68,20 @@ BLOCKED = {
     "reviewer": [
         "gh pr review 12 --approve", "gh pr review 12 -a -b 'fine'", "git push", "git commit -m x",
         "gh api repos/library/loans/pulls/12/reviews -f event=APPROVE",
+        "gh api repos/library/loans/pulls/12/reviews -fevent=APPROVE",
+        "gh api graphql -f query='mutation{addPullRequestReview(input:{event:APPROVE}){id}}'",
+        "gh pr -R library/loans review 12 --approve",
+        "gh pr review 12 --approve=true",
     ],
     "diagnostician": [
         "aws secretsmanager get-secret-value --secret-id loans",
         "aws ssm get-parameter --name /loans/key --with-decryption",
+        "aws ssm get-parameters --cli-input-json file://in.json",
+        "aws configure get aws_secret_access_key",
+        "aws sts get-session-token",
+        "aws ecr get-login-password --region us-east-1",
+        "aws redshift get-cluster-credentials-with-iam --cluster-identifier loans",
+        "aws ec2 get-password-data --instance-id i-1",
         "aws lambda invoke --function-name loans out.json",
         "aws --region us-east-1 s3 rm s3://loans/a.txt",
         "aws ec2 --region us-east-1 stop-instances --instance-ids i-1",
@@ -89,6 +111,12 @@ ALLOWED = {
         "grep -rn 'git push --force' docs",
         "rm -f out.txt && git push",
         "git status > --force",
+        "git commit -m 'one; git push --force'",
+        "git commit -m \"$(cat <<'EOF'\ndon't git push --force\nEOF\n)\"",
+        "git push # --force",
+        "cat <<EOF > notes.md\ngit push --force\nEOF",
+        "echo $((1 + 2)) && git push",
+        "gh api graphql -f query='query{reviews(states:APPROVED){id}}'",
         "it's not a command (",
         "",
         HEREDOC,
@@ -108,6 +136,7 @@ ALLOWED = {
         "aws sts get-caller-identity", "aws --profile loans logs tail /loans --since 1h",
         "aws logs filter-log-events --log-group-name loans --start-time 1", "aws logs start-query --log-group-name loans",
         "aws cloudtrail lookup-events --max-results 5", "aws s3 ls s3://loans",
+        "aws configure get region", "aws iam get-account-password-policy", "aws lambda get-function --function-name loans",
         "aws secretsmanager describe-secret --secret-id loans", "aws ssm get-parameter --name /loans/limit",
     ],
     "pr-dispatcher": ["git push --force"],
@@ -133,6 +162,13 @@ class AgentGuard(unittest.TestCase):
             for command in commands:
                 with self.subTest(agent=agent, command=command):
                     self.assertIsNone(guard.problem(agent, "Bash", {"command": command}))
+
+    def test_reads_any_text_quickly(self):
+        """Broken shell must not crash the hook or hang it."""
+        for text in ("'", '"', "`", "$(", "<<EOF", "<<EOF\n", "\\", "((", "))", "a\\\nb", "\"$(\"", "<<<x", "$'a'", "x" * 200000,
+                     "$(" * 200, "<<A <<B\n1\nA\n2\nB\ngit status"):
+            with self.subTest(text=text[:20]):
+                self.assertIsNone(guard.problem("pr-checks", "Bash", {"command": text}))
 
     def test_reviewer_writes_only_its_notes(self):
         notes = "/repo/.claude/agent-memory/reviewer/MEMORY.md"
