@@ -1,6 +1,6 @@
 # Agents and lanes
 
-An agent is an AI worker with one job. A lane is an agent that repeats its job on a timer. [Words like slot, watcher and hunter](../GLOSSARY.md) have a fixed meaning here.
+An agent is an AI worker with one job. A lane is the one area of work an agent owns, usually on a timer. [Words like slot, watcher and hunter](../GLOSSARY.md) have a fixed meaning here.
 
 Jump to: [the director](#dev-director-one-contact-for-everything) · [run one lane](#run-one-lane) · [all agents](#all-agents) · [what lanes may do](#guard-hook)
 

@@ -1,12 +1,12 @@
 # agents-skills
 
-Ready-made helpers for AI coding assistants. You say what is wrong or what you want in plain words. They write it up as a clear ticket, build it, test it and get it merged, and they ask you when something is unclear.
+Ready-made helpers for AI coding assistants. You say what is wrong or what you want in plain words. They write it up as a clear [ticket](GLOSSARY.md#ticket), build it, test it and get it [merged](GLOSSARY.md#merge), and they ask you when something is unclear.
 
 ```text
 "the export button does nothing" → ticket → code and tests → review → merged
 ```
 
-You choose how far it goes. One command only writes the ticket, another builds it, and an agent called `dev-director` can take care of the whole line.
+You choose how far it goes. One [command](GLOSSARY.md#command) only writes the ticket, another builds it, and an [agent](GLOSSARY.md#agent) called `dev-director` can take care of the whole line.
 
 It works in Claude Code, Cursor, GitHub Copilot, Kiro, OpenCode and OpenAI Codex. Some of it also runs in ChatGPT. The helpers are free; your AI tool's usual costs apply.
 
@@ -42,7 +42,7 @@ These steps are for Claude Code. For any other tool, see [setup](docs/setup.md).
 | turn a vague ticket into a clear one | `/gh-issue-groom 530` |
 | know how much work a ticket is | `/gh-issue-recon 530` |
 | have tickets built, three at a time | `/dispatch 3` |
-| get a stuck pull request moving | `/rescue 1234` |
+| get a stuck [pull request](GLOSSARY.md#pull-request) moving | `/rescue 1234` |
 | understand a codebase nobody documented | `/spelunking-init-spec` |
 | stop agents that overload your computer | `/kill` |
 
@@ -67,7 +67,7 @@ It can also keep a crew working in the background: one agent builds tickets, oth
 - `/dispatch`, `/rescue` and the background crew change code and merge it on their own. GitHub holds a merge back only for what your branch rules require, so require your tests there, and a review if a person should approve first.
 - Building and merging needs your code on GitHub. Tickets can be on GitHub or in Jira.
 - The ticket commands never change code. `/pre-flight` only looks.
-- Every agent uses your AI plan or API credit. Searching goes to cheap models and most building to a mid-priced one. The most expensive one runs `dev-director`, the codebase mapper and the agents that hunt for slow tests, flaky tests and wasted tokens. The hunters only run if you start them.
+- Every agent uses your AI plan or API credit. Searching goes to cheap models and most building to a mid-priced one. The most expensive one runs `dev-director`, the codebase mapper and the agents that [hunt](GLOSSARY.md#hunting) for [slow tests](GLOSSARY.md#ci-speed), [flaky tests](GLOSSARY.md#flake) and [wasted tokens](GLOSSARY.md#token-bleed). The hunters only run if you start them.
 - `/project-init` saves where your secrets are kept, never the secrets.
 
 ## How it works, for engineers
@@ -83,14 +83,14 @@ It can also keep a crew working in the background: one agent builds tickets, oth
 
 | Word | Meaning |
 |---|---|
-| ticket, issue | a written bug report or request, kept on GitHub or in Jira |
-| pull request, PR | a proposed code change that waits for checks and review |
-| merge | make that change part of the project |
-| command | a shortcut you type, starting with `/` |
-| skill | instructions the AI loads by itself when your task matches them |
-| agent | an AI worker with one job, such as finding code or reviewing a change |
-| lane | an agent that repeats its job on a timer, for example every 5 minutes |
-| MCP server | a connector to another tool, such as Jira, Figma or a browser |
+| [ticket](GLOSSARY.md#ticket), issue | a written bug report or request, kept on GitHub or in Jira |
+| [pull request](GLOSSARY.md#pull-request), PR | a proposed code change that waits for checks and review |
+| [merge](GLOSSARY.md#merge) | make that change part of the project |
+| [command](GLOSSARY.md#command) | a shortcut you type, starting with `/` |
+| [skill](GLOSSARY.md#skill) | instructions the AI loads by itself when your task matches them |
+| [agent](GLOSSARY.md#agent) | an AI worker with one job, such as finding code or reviewing a change |
+| [lane](GLOSSARY.md#lane) | the one area of work an agent owns, usually on a timer, such as fixing failed checks every 5 minutes |
+| [MCP server](GLOSSARY.md#mcp-server) | a connector to another tool, such as Jira, Figma or a browser |
 
 ## More
 
@@ -98,7 +98,7 @@ It can also keep a crew working in the background: one agent builds tickets, oth
 - [Commands and skills](docs/commands-and-skills.md): the full list
 - [Agents and lanes](docs/agents-and-lanes.md): `dev-director`, the background crew, what each agent may do
 - [Models and cost](.claude/skills/dispatching-subagents/references/model-defaults.md): which model does which job
-- [Glossary](GLOSSARY.md): the exact meaning of slot, watcher, hunter and flake
+- [Glossary](GLOSSARY.md): the exact meaning of [slot](GLOSSARY.md#slot), [dispatcher](GLOSSARY.md#dispatcher), [watcher](GLOSSARY.md#watcher), [hunter](GLOSSARY.md#hunting), [flake](GLOSSARY.md#flake), [token bleed](GLOSSARY.md#token-bleed) and [spec](GLOSSARY.md#spec)
 - [Git hooks](hooks/README.md): templates that check commits for secrets and format, for any repo
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 
