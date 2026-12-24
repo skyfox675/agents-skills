@@ -19,6 +19,7 @@ The rules here are fixed. The names in the markup are what the script reads, so 
 
 - A new number is one more than the highest ever used: for a spec, in its prefix; for a requirement or scenario, in its parent. Retired ones count.
 - Order on the page doesn't have to follow the numbers. A new requirement can sit between R2 and R3 and be R9.
+- Same question, new answer: keep the ID and raise the minor version. A different question: retire the ID and add a new one.
 - A removed requirement or scenario goes into `retired_ids`. A retired spec keeps its file, with the status `Retired`.
 - Keep anything that can change out of the ID: version, status, owner, team, technology.
 - If two branches take the same number, the one that merges second takes a new one before merging.

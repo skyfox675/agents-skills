@@ -46,22 +46,33 @@ SHOWN_FIELDS = ("id", "status", "version", "title", "summary")
 CSP = "default-src 'none'; style-src 'unsafe-inline'"
 
 VOID = set("area base br col embed hr img input link meta source track wbr".split())
-# Elements that run code, load something, send something or move the page.
-BANNED = {
-    "script": "a script",
-    "animate": "an animation that can rewrite links",
-    "animatemotion": "an animation",
-    "animatetransform": "an animation",
-    "set": "an animation that can rewrite links",
-}
-BANNED.update(
-    (tag, "an outside request")
-    for tag in "applet audio base embed feimage form frame iframe image img link object "
-    "picture portal source track video".split()
+# A page may use these and nothing else, so a new way to load or run something fails closed.
+HTML_TAGS = set(
+    "html head meta title style body header main nav section article aside footer div span p a "
+    "h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr th td "
+    "b strong i em u s small sub sup mark code pre kbd samp var q blockquote cite abbr dfn time "
+    "del ins br hr wbr figure figcaption details summary address fieldset legend label input svg".split()
 )
-LOADING_ATTRS = set(
-    "action background classid codebase data formaction manifest ping poster src srcdoc srcset".split()
+SVG_TAGS = set("a circle desc ellipse g line path polygon polyline rect text title tspan".split())
+ATTRS = set(
+    "id class lang dir title hidden tabindex role style href rel target "
+    "charset name content http-equiv type checked disabled value for "
+    "colspan rowspan scope headers span start reversed datetime open "
+    "viewbox preserveaspectratio width height x y x1 x2 y1 y2 cx cy r rx ry d dx dy points "
+    "transform text-anchor dominant-baseline".split()
 )
+# Only for a clearer message; anything not allowed above is refused either way.
+RUNS = set("script animate animatemotion animatetransform set".split())
+LOADS = set(
+    "action applet audio background base data embed feimage form formaction frame iframe image img "
+    "link manifest object ping portal poster source src srcdoc srcset track use video xlink:href".split()
+)
+# One way to write a tag, so this parser and a browser can't split it differently.
+SPACE = r"[ \t\r\n\f]"
+START_TAG = re.compile(
+    rf"<[a-zA-Z][a-zA-Z0-9]*(?:{SPACE}+[a-zA-Z][a-zA-Z0-9:_-]*(?:=(?:\"[^\"<>]*\"|'[^'<>]*'))?)*{SPACE}*/?>"
+)
+END_TAG = re.compile(rf"</[a-zA-Z][a-zA-Z0-9]*{SPACE}*>")
 SAFE_SCHEMES = ("http", "https", "mailto", "tel")
 
 
@@ -120,12 +131,19 @@ class Node:
 
 
 class Page(HTMLParser):
-    """A small tree. Specs must close every tag, so what is read here is what a browser sees."""
+    """A small tree of the page.
+
+    html.parser and browsers disagree about sloppy markup, so anything that is not
+    plainly written is an error: unclosed tags, unquoted attributes, a bare "<",
+    odd comments and declarations.
+    """
 
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
         self.root = self.here = Node("#page")
         self.errors = []
+        self.source = text
+        self.tokens = {}  # where each tag, comment or declaration starts, and its length
         self.starts = [0]
         for line in text.split("\n"):
             self.starts.append(self.starts[-1] + len(line) + 1)
@@ -133,6 +151,17 @@ class Page(HTMLParser):
         self.close()
         if self.here is not self.root:
             self.fail(f"<{self.here.tag}> is never closed; add </{self.here.tag}>", self.here.offset)
+        self.strict()
+
+    def strict(self):
+        for odd in re.finditer(r"<!---?>|--!>", self.source):
+            self.fail(f"{odd[0]} ends a comment in a browser; write comments as <!-- text -->", odd.start())
+        end = 0
+        for bare in re.finditer("<", self.source):
+            if bare.start() in self.tokens:
+                end = bare.start() + self.tokens[bare.start()]
+            elif bare.start() >= end:
+                self.fail("a < that starts no tag; write &lt;", bare.start())
 
     def line_of(self, offset):
         return sum(1 for start in self.starts if start <= offset)
@@ -140,10 +169,33 @@ class Page(HTMLParser):
     def fail(self, message, offset):
         self.errors.append(f"the HTML is broken at line {self.line_of(offset)}: {message}")
 
-    def add(self, tag, attrs):
+    def position(self):
         line, column = self.getpos()
-        node = Node(tag, attrs, self.here, self.starts[line - 1] + column)
+        return self.starts[line - 1] + column
+
+    def handle_comment(self, data):
+        self.tokens[self.position()] = len(data) + len("<!---->")
+        if not self.source.startswith("<!--", self.position()):  # "</3>" or "<!x>" also end up here
+            self.fail("a < that starts no tag; write &lt; or remove it", self.position())
+
+    def handle_decl(self, decl):
+        self.tokens[self.position()] = 1
+        if decl.lower() != "doctype html":
+            self.fail("a declaration that is not <!doctype html>; remove it", self.position())
+
+    def unknown_decl(self, data):
+        self.fail("a <![ block; remove it", self.position())
+
+    def handle_pi(self, data):
+        self.fail("a <? block; remove it", self.position())
+
+    def add(self, tag, attrs):
+        offset, raw = self.position(), self.get_starttag_text()
+        node = Node(tag, attrs, self.here, offset)
         self.here.children.append(node)
+        self.tokens[offset] = len(raw)
+        if not START_TAG.fullmatch(raw):
+            self.fail(f'<{tag}> is not plainly written; use name="value" and escape < and > in values', offset)
         return node
 
     def handle_starttag(self, tag, attrs):
@@ -157,8 +209,10 @@ class Page(HTMLParser):
             self.fail(f"<{tag}/> does not close itself in HTML; write <{tag}></{tag}>", node.offset)
 
     def handle_endtag(self, tag):
-        line, column = self.getpos()
-        offset = self.starts[line - 1] + column
+        offset = self.position()
+        self.tokens[offset] = 1
+        if not END_TAG.match(self.source, offset):
+            self.fail(f"</{tag}> is not plainly written; remove what follows the name", offset)
         if self.here.tag == tag:
             self.here = self.here.parent
             return
@@ -456,6 +510,34 @@ def scheme_of(url):
     return found[1] if found else None
 
 
+def loads_something(css):
+    """Whether CSS asks for a file. Comments stay in: dropping them can hide a real url()."""
+    plain = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m[1], 16), 0x10FFFF)), css)
+    plain = plain.replace("\\", "").lower()
+    return "@import" in plain or re.search(r"(?:url|src|image-set|image)\((?!\s*['\"]?#)", plain)
+
+
+def policy_is_first(spec):
+    """The policy only covers what comes after it, and only counts inside <head>."""
+    node, step = spec.root, 0
+    for tag in ("html", "head", "meta"):
+        for child in node.children:
+            if isinstance(child, str):
+                if child.strip():
+                    return False
+            elif tag == "meta" and list(child.attrs) == ["charset"] and child.tag == "meta" and step == 0:
+                step = 1
+            elif child.tag == tag:
+                node = child
+                break
+            else:
+                return False
+        else:
+            return False
+    return (node.attrs.get("http-equiv", "").lower() == "content-security-policy"
+            and " ".join(node.attrs.get("content", "").split()).rstrip("; ") == CSP)
+
+
 def safety_problems(spec):
     seen = []
 
@@ -464,41 +546,37 @@ def safety_problems(spec):
         if message not in seen:
             seen.append(message)
 
-    def css(source, where):
-        plain = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
-        plain = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m[1], 16), 0x10FFFF)), plain)
-        plain = plain.replace("\\", "").lower()
-        if "@import" in plain or re.search(r"(?:url|src|image-set|image)\((?!\s*['\"]?#)", plain):
-            report(f"an outside request in {where}")
+    def kind(name, other):
+        return "a script" if name in RUNS else "an outside request" if name in LOADS else other
 
-    policy = None
     for node in spec.nodes:
-        if node.tag in BANNED:
-            report(f"{BANNED[node.tag]}, <{node.tag}>")
+        if node.tag not in (SVG_TAGS if node.inside("svg") else HTML_TAGS):
+            report(f"{kind(node.tag, 'an element specs do not use')}, <{node.tag}>")
             continue
+        if node.parent.tag in ("title", "desc"):
+            report(f"<{node.tag}> inside <{node.parent.tag}>", "keep plain text there")
         if node.tag == "style":
-            css(node.raw(), "<style>")
-        if node.tag == "meta" and node.attrs.get("http-equiv"):
-            if node.attrs["http-equiv"].lower() == "content-security-policy":
-                policy = policy or node.attrs.get("content", "")
-            elif node.attrs["http-equiv"].lower() == "refresh":
-                report("an outside request, <meta http-equiv=refresh>")
+            if node.parent.tag != "head":
+                report("a <style> outside the head", "move it there")
+            if loads_something(node.raw()):
+                report("an outside request in <style>")
+        if node.attrs.get("http-equiv", "content-security-policy").lower() != "content-security-policy":
+            report(f"an outside request, <meta http-equiv={node.attrs['http-equiv'].lower()}>")
         for key, value in node.pairs:
             if key.startswith("on"):
                 report(f"an event handler, {key} on <{node.tag}>")
-            elif key in LOADING_ATTRS:
-                report(f"an outside request, {key} on <{node.tag}>")
-            elif key == "style":
-                css(value, f"the style of <{node.tag}>")
-            elif key in ("href", "xlink:href"):
-                scheme = scheme_of(value)
-                if node.tag != "a" and not value.strip().startswith("#"):
-                    report(f"an outside request, {key} on <{node.tag}>")
-                elif scheme and scheme not in SAFE_SCHEMES:
-                    report(f"a script or data link, {scheme}:")
-    if policy is None or " ".join(policy.split()).rstrip("; ") != CSP:
-        report("no content security policy, or a different one",
-               f'put <meta http-equiv="Content-Security-Policy" content="{CSP}"> in the head')
+            elif key not in ATTRS and not key.startswith(("aria-", "data-")):
+                report(f"{kind(key, 'an attribute specs do not use')}, {key} on <{node.tag}>")
+            elif key == "style" and loads_something(value):
+                report(f"an outside request in the style of <{node.tag}>")
+            elif key == "href" and node.tag != "a":
+                report(f"an outside request, href on <{node.tag}>")
+            elif key == "href" and scheme_of(value) not in SAFE_SCHEMES + (None,):
+                report(f"a script or data link, {scheme_of(value)}:")
+    if not (spec.meta_error or spec.errors) and not policy_is_first(spec):
+        report("no content security policy, or a different one, or one in the wrong place",
+               f'put <meta http-equiv="Content-Security-Policy" content="{CSP}"> first in the head, '
+               "after <meta charset> only")
     return [(spec.id, message) for message in seen]
 
 
@@ -638,7 +716,7 @@ def link_problems(spec):
     ids = {n.id for n in spec.nodes if n.id}
     out = []
     for node in spec.nodes:
-        href = node.attrs.get("href", node.attrs.get("xlink:href"))
+        href = node.attrs.get("href")
         if href is None or any(start <= node.offset < end for start, end in skip):
             continue  # generated links are covered by comparing with render
         target = href.strip()

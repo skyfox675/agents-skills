@@ -385,27 +385,75 @@ class Content(SpecCase):
 
 
 class Safety(SpecCase):
+    def put(self, markup, render=True):
+        write(self.path, read(EXAMPLE))
+        self.change("<h2>Words used here</h2>", "<h2>Words used here</h2>\n" + markup, render=render)
+
     def test_scripts_handlers_and_requests(self):
         cases = {
             "a script, <script>": "<script>alert(1)</script>",
             "an event handler, onclick": '<p onclick="alert(1)">x</p>',
             "javascript:": '<p><a href="java&#10;script:alert(1)">x</a></p>',
             "data:": '<p><a href="data:text/html,x">x</a></p>',
-            "<img>": '<img alt="" src="https://example.com/x.png">',
-            "<link>": '<link rel="stylesheet" href="https://example.com/x.css">',
-            "<iframe>": "<iframe></iframe>",
-            "href on <use>": '<svg><use href="https://example.com/x.svg#a"/></svg>',
+            "an outside request, <img>": '<img alt="" src="https://example.com/x.png">',
+            "an outside request, <link>": '<link rel="stylesheet" href="https://example.com/x.css">',
+            "an outside request, <iframe>": "<iframe></iframe>",
+            "an outside request, <use>": '<svg><use href="https://example.com/x.svg#a"/></svg>',
+            "a script, <set>": '<svg><set attributeName="href" to="x"/></svg>',
             "ping on <a>": '<p><a href="#summary" ping="https://example.com/">x</a></p>',
             "style of <p>": '<p style="background:url(https://example.com/x.png)">x</p>',
-            "in <style>": "<style>@import 'https://example.com/x.css';</style>",
-            "outside request in <style>": "<style>p{background:u\\72l(https://example.com/x)}</style>",
             "refresh": '<meta http-equiv="refresh" content="0;url=https://example.com/">',
         }
         for expected, markup in cases.items():
             with self.subTest(expected):
-                write(self.path, read(EXAMPLE))
-                self.change("<h2>Words used here</h2>", "<h2>Words used here</h2>\n" + markup)
+                self.put(markup)
                 self.only(re.escape(expected))
+
+    def test_what_is_not_allowed_is_refused(self):
+        for tag in ("noscript", "template", "textarea", "xmp", "noembed", "plaintext", "math", "path"):
+            with self.subTest(tag):
+                self.put(f"<{tag}></{tag}>", render=False)
+                self.assertIn(f"an element specs do not use, <{tag}>", run("check")[1])
+        for attr in ("mask", "filter", "fill", "cursor", "clip-path", "marker-end"):
+            with self.subTest(attr):
+                self.put(f'<svg><rect {attr}="url(https://example.com/x)"/></svg>')
+                self.only(f"an attribute specs do not use, {attr} on <rect>")
+        self.put("<svg><p>x</p></svg>")
+        self.only("an element specs do not use, <p>")
+
+    def test_css(self):
+        cases = ("@import 'https://example.com/x.css';", "p{background:u\\72l(https://example.com/x)}",
+                 'p::before{content:"/*";background:url(https://example.com/x);content:"*/"}')
+        for css in cases:
+            with self.subTest(css):
+                write(self.path, read(EXAMPLE))
+                self.change("</style>", css + "\n</style>")
+                self.only("an outside request in <style>")
+        self.put("<style>p{color:red}</style>")
+        self.only("a <style> outside the head")
+
+    def test_markup_a_browser_could_read_differently(self):
+        cases = {
+            "ends a comment": ("<!--> <b>x</b> -->", "<!---> x -->", "<!-- x --!> y -->"),
+            "write &lt;": ("<p>1 < 2</p>", "<p>I </3 this</p>", "<!element x>"),
+            "not plainly written": ("<p class=x>x</p>", '<p title="a<b">x</p>', '<p id="x"class="y">x</p>',
+                                    "<p>x</p class>"),
+            "declaration": ("<!doctype svg>",),
+            "<\\? block": ("<?xml x?>",),
+        }
+        for expected, samples in cases.items():
+            for markup in samples:
+                with self.subTest(markup):
+                    self.put(markup, render=False)
+                    self.assertRegex(run("check")[1], expected)
+                    self.assertEqual(run("render", self.path)[0], 1)
+        write(self.path, read(EXAMPLE))
+        self.change("<title>", "<title><b>x</b>", render=False)
+        self.assertEqual(run("check")[0], 1)
+
+    def test_plain_comments_are_fine(self):
+        self.put("<!-- a note about <b> and a -> b -->")
+        self.clean()
 
     def test_ordinary_links_are_fine(self):
         self.change("<h2>Words used here</h2>",
@@ -413,8 +461,20 @@ class Safety(SpecCase):
         self.clean()
 
     def test_policy(self):
-        self.change("default-src 'none'; style-src 'unsafe-inline'", "default-src *")
-        self.only("content security policy")
+        text = read(EXAMPLE)
+        policy = re.search(r'<meta http-equiv="Content-Security-Policy".*?>\n', text)[0]
+        without = text.replace(policy, "")
+        cases = {
+            "missing": without,
+            "weaker": text.replace("default-src 'none'", "default-src *"),
+            "after the style": without.replace("</style>\n", "</style>\n" + policy),
+            "in the body": without.replace("<header>", policy + "<header>"),
+            "after text": text.replace("<head>", "x<head>"),
+        }
+        for name, page in cases.items():
+            with self.subTest(name):
+                write(self.path, page)
+                self.only("no content security policy")
 
 
 class AgainstBase(SpecCase):
