@@ -51,6 +51,17 @@ class AgentTools(unittest.TestCase):
         self.assertEqual(len(tools), len(set(tools)), "a tool is listed twice")
 
     @for_each_agent
+    def test_compact_window_matches_the_readme(self, name, fields, tools, body):
+        window = fields.get("autoCompactWindow")
+        rows = re.findall(r"^\| (.*) \| `--autocompact (\d+)k` \|$", read(os.path.join(ROOT, "README.md")), re.M)
+        listed = [size for names, size in rows if "`%s`" % name in names]
+        if window is None:
+            self.assertEqual(listed, [])
+        else:
+            self.assertGreaterEqual(int(window), 100000, "Claude Code ignores a smaller window")
+            self.assertEqual(listed, [str(int(window) // 1000)])
+
+    @for_each_agent
     def test_can_load_the_skills_it_names(self, name, fields, tools, body):
         if re.search(r"\bload(ing)?\b", body, re.I) or "`humanizer`" in body:
             self.assertIn("Skill", tools)
