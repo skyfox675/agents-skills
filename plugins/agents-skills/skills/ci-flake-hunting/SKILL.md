@@ -1,6 +1,6 @@
 ---
 name: ci-flake-hunting
-description: "Hunt, root-cause and fix CI flakes so the merge queue stops ejecting correct PRs. A flake is a test that fails, then passes on retry with no code change to explain it. Covers mining CI history for the worst flakes, reproducing them under harsher conditions than CI, naming the real race, fixing it forward (never a skip, sleep, retry bump or disabled shard), proving the kill, and freeing the PRs the flake stranded. Also covers telling a code flake from transient infra (mirror or CDN outage, expired token, rate limit, external-service cap, state lock, CI-provider billing), which gets a re-run and never a code fix. Use whenever chasing CI instability, \"deflake this spec\", \"CI keeps ejecting my PR\", \"is this a flake or real\", a shard that intermittently reds the queue, or running the ci-flake-hunter lane. Distinct from ci-speed-hunting (green but slow jobs) and pr-checks (one open PR's red checks)."
+description: "Find, root-cause and fix flaky CI tests so the merge queue stops ejecting correct PRs. Fixes the real race, never with a skip, sleep or retry, and re-runs transient infra failures (mirror outage, expired token, rate limit) instead of changing code. Use for \"deflake this spec\", \"is this a flake or real\", \"CI keeps ejecting my PR\", one failure across several PRs, or the ci-flake-hunter lane. Not for green but slow jobs (ci-speed-hunting) or one open PR's red checks (pr-checks)."
 ---
 
 # CI Flake Hunting (authoritative deflake method)

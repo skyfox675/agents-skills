@@ -1,6 +1,6 @@
 ---
 name: driving-prs-to-merge
-description: Owns the entire post-open PR lifecycle in a multi-agent GitHub repo — enabling and re-arming auto-merge, reading mergeStateStatus correctly, triaging CI failures from per-job logs, classifying transient vs real failures, resolving bot and human review threads (including the async-bot orphan trap), rescuing DIRTY/conflicted PRs, operating merge queues, handling pre-existing red CI, and dispatching fresh-context peer review. Use whenever a PR has been opened and must reach merge, a PR is stuck (green-but-not-merging, BLOCKED, DIRTY, booted from a merge queue), CI on a PR is red, auto-merge "mysteriously dropped", review threads need handling, or any agent encounters failing CI — even if the user only says "why isn't my PR merging", "CI is red", "fix this PR", or "the queue looks broken".
+description: "Take an open PR to merge: auto-merge, mergeStateStatus, CI triage from per-job logs, transient or real failures, bot and human review threads, conflicts, merge queues, and fresh-context peer review. Use once a PR is open and must merge, when it is stuck (green but not merging, BLOCKED, DIRTY, ejected from the queue), when its CI is red or auto-merge dropped, or on \"why isn't my PR merging\", \"CI is red\", \"fix this PR\", \"the queue looks broken\"."
 ---
 
 # Driving PRs to Merge

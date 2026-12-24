@@ -1,6 +1,6 @@
 ---
 name: pr-cleanup
-description: Single-lane interval watcher that tidies up after agent PRs close — the post-merge janitor lane of a multi-agent fleet. Acts ONLY on closed PRs — deletes merged local branches, removes spent worktrees, closes the linked GitHub/Jira issue on merge, and releases the claim lock. Critical when PRs land on an integration branch (not the repo default), because GitHub then does NOT auto-close "Closes #N" issues. A PR closed WITHOUT merging leaves its issue open and re-dispatchable (lock released but issue not closed). Loops on an interval ("/loop <interval> start"). Use when running a cleanup lane, when merged issues stay open, when local disk/worktrees pile up, or when a dead dispatch leaks a lock.
+description: "Watcher lane that tidies up after agent PRs close: deletes merged local branches, removes spent worktrees, closes the linked GitHub or Jira issue on merge, and releases the claim lock. A PR closed without merging frees the lock and leaves the issue open. Loops with \"/loop <interval> start\". Use to run the cleanup lane, when merged issues stay open, when branches or worktrees pile up, or when a dead dispatch leaks a lock."
 ---
 
 # PR Cleanup Watcher

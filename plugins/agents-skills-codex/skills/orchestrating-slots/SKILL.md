@@ -1,6 +1,6 @@
 ---
 name: orchestrating-slots
-description: "Run an N-slot, event-driven multi-agent orchestration loop over a repo — survey PRs and issues, fill concurrency slots with sub-agent dispatches P0-first, react to merge/CI/review events, apply backpressure when the queue jams, and keep all state in labels/fields, assignees, timestamps, and a sentinel pause issue so any session can resume cold. Use whenever the operator asks you to orchestrate, \"fill your slots\", \"work the queue\", \"keep N agents going\", run rounds or a loop, monitor/babysit the merge queue, or opens chat with bare \"fix\" and no specific issue — even if they never say the word \"orchestrate\". Also invoke when deciding whether to dispatch another agent, whether the queue is genuinely backed up, or how to interpret a PR's mergeStateStatus."
+description: "Run an event-driven loop that keeps N agent slots busy on a repo: survey PRs and issues, dispatch P0 first, react to merge, CI and review events, and hold back when the queue jams. State lives in labels, assignees and a pause issue, so any session can resume. Use for \"orchestrate\", \"fill your slots\", \"work the queue\", \"keep N agents going\", babysitting the merge queue, a bare \"fix\" with no issue named, or deciding whether the queue is really backed up or to dispatch another agent."
 ---
 
 # Orchestrating Slots

@@ -1,6 +1,6 @@
 ---
 name: jira-issue-locking
-description: "Claim/lock/release protocol for Jira issues worked by AI agents, with multi-operator coordination etiquette. Use whenever an orchestrator is about to claim, dispatch, or start work on a Jira issue (lock BEFORE dispatch, always); whenever a PR linked to a claimed issue merges or closes (release the lock and explicitly transition the issue to Done — do not rely on Jira's PR-merge auto-transition); whenever you find an issue carrying a lock label or lock-marker comment and must decide active-vs-stale; and during any batch flow that claims multiple issues in one pass — even if the user only says \"pick up the next issue\", \"work PROJ-123\", \"fix\", \"release the lock\", or \"why is this issue still open\". Also covers bundled-issue locks, stale-lock reclaim, the multi-claim race re-check, and what to do when another operator already holds the lock."
+description: "Claim, lock and release protocol for Jira issues that agents work on. Use before you claim, dispatch or start a Jira issue (lock first, always), when its PR merges or closes (release the lock and move the issue to Done yourself), when a lock label or comment may be stale, when another operator holds it, when claiming several issues in one pass, or on \"pick up the next issue\", \"work PROJ-123\", \"why is this ticket still open\". For GitHub, use gh-issue-locking."
 ---
 
 # Locking Jira Issues: Claim, Coordinate, Release

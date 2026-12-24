@@ -1,6 +1,6 @@
 ---
 name: jira-issue-filing
-description: "File and triage Jira issues that AI sub-agents can implement without asking a follow-up question. Covers the six-section groomed-issue format (verified file:line evidence, literal acceptance criteria, traceability hint), the issue-type/Priority/label taxonomy at filing time, duplicate and cross-reference etiquette between concurrent operators, and the recon protocol that classifies stub issues as ready-to-dispatch, needs-spec-input or blocked on a sandboxed cheap model with a machine-parseable output contract. Use whenever you are about to file, draft, groom, split, enrich, or triage a Jira issue or a batch of them: when an operator reports a bug or pastes an error, when a feature request needs to become trackable work, when you discover adjacent work mid-task that must become a follow-up issue rather than scope creep, or when an issue queue needs triage before dispatch, even if the user just says \"file this\", \"make a ticket\", or \"write that up\"."
+description: "Write and triage Jira issues that an agent can build without follow-up questions: the six-section format, issue type, Priority and labels, duplicate checks, follow-up issues, and sorting stubs into ready-to-dispatch, needs-spec-input or blocked. Use when filing, drafting, splitting, enriching or triaging Jira issues, when a bug report or pasted error needs a Jira ticket, or when you find adjacent work mid-task in a Jira project. For GitHub, use gh-issue-filing."
 ---
 
 # Filing Jira Issues That Agents Can Ship

@@ -1,6 +1,6 @@
 ---
 name: jira-issue-fields
-description: "Defines and operates the field- and label-based control plane for multi-agent Jira orchestration — issue type (bug/story/task selection), the native Priority field (P0→Highest … P3→Lowest), agent-model-* labels (per-issue model override), agent-effort-* labels (per-issue effort level), agent-claimed (active lock marker), do-not-dispatch (operator hold), do-not-rebase (auto-rebase opt-out, lives on the GitHub PR not the Jira issue), and ready-to-dispatch (advisory grooming signal). Use whenever you are selecting an issue to dispatch, resolving which model or effort tier a sub-agent should run at, deciding whether an issue may be claimed at all, applying or honoring an operator hold, breaking an auto-rebase starvation loop on a PR, or setting up these fields/labels in a new Jira project — even if the user never says \"labels\"; every dispatch or claim decision must consult this taxonomy first."
+description: "The fields and labels that control multi-agent work in Jira: issue type, Priority, agent-model-*, agent-effort-*, agent-claimed, do-not-dispatch, do-not-rebase (on the PR) and ready-to-dispatch. Read before any dispatch or claim decision in Jira. Use to select an issue, resolve a sub-agent's model or effort, check if an issue may be claimed, apply or honor a hold, stop an auto-rebase loop, or set these up in a project. For GitHub, use gh-issue-labels."
 ---
 
 # Agent Control Fields (Jira)

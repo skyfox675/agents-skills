@@ -1,6 +1,6 @@
 ---
 name: grooming-issues
-description: "Interactively groom an issue that is not yet ready for development — engage the engineering/project lead with questions to assert the intent, scope, and direction of the ask until ≥90% certain the written story reflects what they want, then fill the issue body to the six-section groomed anatomy. Captures the WHAT and WHY (product/spec intent), upstream of the technical-recon skill which decides the HOW and the LoE. Hard rule: never modify acceptance criteria that have already been written unless the operator explicitly asks — existing AC is an approved contract. Use whenever a lead hands you one or more raw, vague, or half-written issues to 'groom', 'flesh out', 'clarify', 'tighten the story', or 'get ready for tech review' before any technical recon or dispatch; asks via an interactive question tool when one is available, otherwise via emoji-answerable issue comments, and resumes on rerun once the lead answers."
+description: "Groom an issue that is not ready for development: ask the lead about intent, scope and direction until you are at least 90% certain, then fill the body in the six-section format. Settles the what and why, before technical-recon decides the how. Never changes existing acceptance criteria unless asked. Use when a lead hands you raw, vague or half-written issues to \"groom\", \"flesh out\", \"clarify\", \"tighten the story\" or \"get ready for tech review\", or has answered your questions."
 ---
 
 # Grooming Issues: capture the intent before anyone sizes or builds it

@@ -1,6 +1,6 @@
 ---
 name: technical-recon
-description: "Technical recon of an already-groomed, stakeholder-accepted issue that the dev team has not yet vetted or sized — dispatch a read-only sub-agent (one per issue, in parallel for a batch) to trace the ask into the codebase, produce a verified implementation approach, assert a level-of-effort (LoE) estimate with confidence, surface risks/unknowns/dependencies, recommend a split when the work is too big for one PR, and pin the eventual dispatch model/effort/lane — then post the findings to the issue and move it to a dev-vetted state. Use whenever an engineering or project lead hands you one or more issue numbers/keys to 'recon', 'scope', 'size', 'estimate', 'tech-review', or 'assess implementation' before any code is written; also use when deciding whether a groomed issue is actually ready for a dev dispatch. This is the deeper dev-side pass, distinct from the cheap intake-triage recon in the issue-filing skill."
+description: "Size and plan a groomed issue before any code is written. One read-only agent per issue traces the ask into the code, then posts a verified approach, a level-of-effort estimate with confidence, risks, split advice, and the model, effort and lane to dispatch with. Use when a lead gives you issue numbers or keys to \"recon\", \"scope\", \"size\", \"estimate\" or \"tech-review\", or asks if a groomed issue is ready for dev. Not the quick intake triage in the issue-filing skills."
 ---
 
 # Technical Recon: scope, size, and de-risk a groomed issue before dispatch

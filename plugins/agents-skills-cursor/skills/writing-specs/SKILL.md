@@ -1,6 +1,6 @@
 ---
 name: writing-specs
-description: "Write, change and check requirement specs, each one self-contained HTML file in git with permanent IDs (FEAT-LOAN-001.R2.S1), plain-word requirements, nested Given/When/Then scenarios, and an honest state on every scenario (settled, assumed or problem). Ships a template, a worked example, and a script that draws the scenario map and checks the file. Use whenever someone asks to write a spec, spec out a feature, capture requirements or business rules, turn notes into requirements, add or change a requirement or scenario, retire one, confirm an assumption, bump a spec's version, or review a spec change, and whenever another skill needs the spec format or an ID to cite. Not for mapping existing code into specs (spelunking-specs), snapshotting Figma (figma-specs), filing a ticket (the issue-filing skills), or proposals and decision docs (doc-coauthoring)."
+description: "Write, change and check requirement specs: one HTML file per spec in git, with permanent IDs (FEAT-LOAN-001.R2.S1), Given/When/Then scenarios and a state on each. Use to write a spec, capture requirements or business rules, add, change or retire a requirement, confirm an assumption, bump a version, review a spec change, fix a failed spec check, or cite a spec ID. Not for mapping existing code (spelunking-specs), Figma snapshots (figma-specs), tickets, or decision docs (doc-coauthoring)."
 ---
 
 # Writing specs

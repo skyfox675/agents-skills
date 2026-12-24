@@ -1,6 +1,6 @@
 ---
 name: spelunking-specs
-description: "Map an unknown or evolving codebase into living specs that sit in the repo beside the code, in the writing-specs format. Agents, one per discovered domain, infer the rules, conventions and invariants and verify them against file:line evidence. Behavior found in code is marked assumed until the owner confirms it, and code that drifts from its own pattern is marked a problem. For apps wired by convention, config, hooks, events or DI, it uses the framework's own introspection and runtime observation to recover wiring that reading the source misses. Use whenever you need to map, understand, or onboard to an application you don't fully know, to establish, refresh or update the spec set for existing code, or when asked to \"deep-dive\", \"recon the codebase\", \"figure out the conventions/standards\", or \"spec out the app\", including legacy and framework-heavy apps. To spec behavior that isn't built yet, or to edit one requirement by hand, use writing-specs."
+description: "Map an existing codebase into living specs beside the code, in the writing-specs format. One agent per domain infers rules, conventions and invariants and verifies them with file:line evidence, framework introspection and runtime observation. Use to map, understand or onboard to an app you don't know, legacy ones included, to create or refresh specs for existing code, or on \"deep-dive\", \"recon the codebase\", \"spec out the app\". For behavior not built yet, use writing-specs."
 ---
 
 # Spelunking: turn an unknown app into living specs

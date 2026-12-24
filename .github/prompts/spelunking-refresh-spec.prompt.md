@@ -1,5 +1,5 @@
 ---
-description: Refresh the living codebase specs after the code has moved — re-recon a spec ID, an area, a path, or (no arg) the specs whose cited code changed; compare each with the current code, update scenarios and evidence in place, mark regressions as problems, add specs for newly-found behavior, retire what is gone, and raise each version. Settled scenarios are never rewritten to match the code, and IDs are never renumbered or reused. Example — /spelunking-refresh-spec FEAT-AUTH-001, or /spelunking-refresh-spec src/auth
+description: Refresh the codebase specs after the code has moved. Takes a spec ID, an area or a path; with no argument, picks the specs whose cited code changed. Updates scenarios and evidence, marks regressions as problems, adds and retires as needed, and raises versions. Never rewrites a settled scenario to match the code or reuses an ID. Example — /spelunking-refresh-spec FEAT-AUTH-001, or /spelunking-refresh-spec src/auth
 argument-hint: "[spec ID | area | path ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]"
 agent: agent
 ---

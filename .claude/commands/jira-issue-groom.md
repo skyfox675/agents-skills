@@ -1,5 +1,5 @@
 ---
-description: Groom a not-yet-dev-ready Jira issue (pre-technical-recon) — drop one or more issue keys and dispatch an agent per issue to ask the engineering/project lead about intent, scope, and direction until ≥90% certain the written story reflects the ask, then fill the description to the six-section groomed anatomy via the Atlassian MCP. Never modifies existing acceptance criteria unless the operator explicitly asks. Asks via the interactive question tool when available, else emoji-answerable comments; rerun to continue after answers. Example — /jira-issue-groom PROJ-530 PROJ-531
+description: Groom Jira issues that are not ready for development. Takes one or more issue keys, asks the lead about intent, scope and direction until at least 90% certain, then fills the description in the six-section format. Never changes existing acceptance criteria unless asked. Rerun after the lead answers. Example — /jira-issue-groom PROJ-530 PROJ-531
 argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
 allowed-tools: mcp__atlassian__getJiraIssue, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__transitionJiraIssue
 ---

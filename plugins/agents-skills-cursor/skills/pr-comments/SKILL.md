@@ -1,6 +1,6 @@
 ---
 name: pr-comments
-description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, fixes each valid one or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (left off at dispatch when a review bot posts later, to avoid racing it). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
+description: "Watcher lane that drives review threads on open agent PRs to resolved, then arms auto-merge. Fixes each valid bot or human comment or posts a reasoned counter, and resolves a thread only after the fix is pushed. Loops with \"/loop <interval> start\". Use to run the comments or review lane, when green PRs sit unmerged on open threads, to decide whether a PR is safe to arm yet, or when comments land after a PR is queued."
 ---
 
 # PR Comments Watcher

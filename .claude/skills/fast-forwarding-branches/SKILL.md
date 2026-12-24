@@ -1,6 +1,6 @@
 ---
 name: fast-forwarding-branches
-description: Keep the primary checkout's integration branch current with a safe, interval-driven `git pull --ff-only` — and alert, never improvise, when the fast-forward is refused. Because agents work in worktrees cut from the primary, a stale primary silently hands every new worktree a stale base (stale hooks, stale scripts, stale skills). A refused fast-forward ("Your local changes to the following files would be overwritten", "Not possible to fast-forward") means someone left work in the primary or the branch diverged — that is an anomaly to report, never to stash, reset, rebase, or merge away. Use whenever running the branch-ff lane, keeping a local checkout in sync on a loop, or deciding what to do when a pull is blocked by local changes or divergence.
+description: "Keep the primary checkout's integration branch current with a safe `git pull --ff-only` on a loop, so new worktrees start from a fresh base. When git refuses (\"Your local changes to the following files would be overwritten\", \"Not possible to fast-forward\"), report it; never stash, reset, rebase or merge. Use for the branch-ff lane, to keep a local checkout in sync, or when a pull is blocked by local changes or divergence."
 ---
 
 # Fast-forwarding the primary checkout

@@ -1,5 +1,5 @@
 ---
-description: Post-merge janitor watcher lane. Loops on an interval over CLOSED agent PRs only — deletes merged local branches, removes spent worktrees, closes the linked GitHub/Jira issue on merge, and releases the claim lock. A PR closed without merging frees the lock but leaves the issue open and re-dispatchable. Needed because integration-branch merges don't auto-close "Closes #N". Run with "/loop <interval> start".
+description: Post-merge janitor lane, for closed agent PRs only. Deletes merged local branches, removes spent worktrees, closes the linked GitHub or Jira issue on merge, and releases the claim lock. A PR closed without merging frees the lock and leaves the issue open for dispatch. Needed because GitHub doesn't close linked issues when a PR merges to an integration branch. Run with "/loop <interval> start".
 mode: subagent
 permission:
   edit: deny

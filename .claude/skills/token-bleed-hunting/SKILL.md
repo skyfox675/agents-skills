@@ -1,6 +1,6 @@
 ---
 name: token-bleed-hunting
-description: "Find the tokens an AI coding agent spends that buy no work, and fix the cause in the repo's harness config so every later session is cheaper at the same capability. Measures from OpenTelemetry metrics and events (Claude Code first-class) and local session transcripts against a baseline, then checks after merge that the saving landed. Reads aggregate numbers only, never prompt or transcript content, and never changes application code. Use whenever chasing agent token spend or cost, \"where are our tokens going\", \"why did the Claude bill jump\", a low cache-hit ratio, a high session start floor, CLAUDE.md or MCP bloat, huge tool results, repeated compaction, querying claude_code.token.usage / cost.usage / api_request in any backend, checking whether a token-saving change worked, or running the token-bleed-hunter lane. Distinct from ci-speed-hunting (CI wall-clock time) and caveman (this session's output style)."
+description: "Find tokens an AI coding agent spends for no benefit and fix the cause in the repo's harness config, measured from OpenTelemetry data and session transcripts. Use for agent token spend or cost, \"where are our tokens going\", low cache-hit ratio, high session start floor, CLAUDE.md or MCP bloat, huge tool results, repeated compaction, claude_code.token.usage queries, checking a saving landed, or the token-bleed-hunter lane. Not CI time (ci-speed-hunting) or terse output (caveman)."
 ---
 
 # Token Bleed Hunting

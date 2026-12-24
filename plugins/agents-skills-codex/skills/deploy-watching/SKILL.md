@@ -1,6 +1,6 @@
 ---
 name: deploy-watching
-description: Single-lane interval watcher that keeps the integration environment's deploys healthy by fixing FORWARD — the deploy-health lane of a multi-agent fleet. Each tick it reads the newest deploy run, locates the red (deploy step vs post-deploy smoke), classifies it transient (concurrent-deploy state-lock race, CI-infra blip, known smoke transient) or real (deterministic IaC error, ordered co-deploy race, regression from a merged commit, contention inside the shared environment), re-runs the former, and mints a forward-fix PR for the latter that preserves the offending commit's intent — never a revert, never a skipped test. Loops on an interval ("/loop <interval> start"). Use when running a deploy lane, when the dev/staging deploy went red after a merge, when deciding whether a red deploy needs a re-run or a code fix, when the environment may be running stale code, or when `pr-checks` hands over a failure rooted in the integration branch rather than a PR's diff.
+description: "Watcher lane that keeps the integration environment's deploys healthy by fixing forward, never with a revert or a skipped test. Each tick it reads the newest deploy, re-runs a transient failure, and opens a fix PR for a real one. Loops with \"/loop <interval> start\". Use to run the deploy lane, when a dev or staging deploy goes red after a merge, to decide between a re-run and a code fix, when the environment may run stale code, or when pr-checks hands over a failure."
 ---
 
 # Deploy Watching

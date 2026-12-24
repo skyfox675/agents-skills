@@ -1,6 +1,6 @@
 ---
 name: dispatching-subagents
-description: "Turn a groomed tracker issue into a running implementation sub-agent and a merged PR — issue selection (priority, file-disjointness, bundling), model/effort resolution from chat > labels > defaults, the eight-section dispatch brief (worktree, toolchain prefix, pre-push hygiene, scope, git discipline, PR procedure, return contract), parallel dispatch under a concurrency cap, stalled-agent worktree salvage, and verify-then-trust completion checks. Use whenever you are about to spawn a sub-agent (Agent/Task tool call) to implement, fix, refactor, test, or otherwise write code from a tracker issue — even if the user only says \"work the next issues\", \"fix these bugs\", \"run the loop\", or \"send an agent at #N\" without saying \"dispatch\"; also use when a dispatched agent stalls, is watchdog-killed, returns status:failed, or reports completion and you must decide whether to salvage its worktree, re-dispatch, or verify its PR."
+description: "Turn a groomed tracker issue into a running implementation sub-agent and a merged PR: pick the issue, resolve model and effort, write the eight-section brief, launch in parallel, then verify or salvage the result. Use before you spawn a sub-agent to write code from an issue (\"work the next issues\", \"fix these bugs\", \"send an agent at #N\"), and when a dispatched agent stalls, is killed, returns failed, or reports completion."
 ---
 
 # Dispatching Sub-Agents

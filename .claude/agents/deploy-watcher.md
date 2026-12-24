@@ -1,6 +1,6 @@
 ---
 name: deploy-watcher
-description: Deploy-health medic watcher lane. Loops on an interval over the integration environment's deploy workflow (deploy step, migrations/bootstrap, post-deploy smoke) and keeps it green by fixing FORWARD — never reverts, never skips tests, never masks. Triages transient (concurrent-deploy state-lock race, CI-infra blip, known smoke transient) from real (deterministic IaC error, ordered co-deploy race, regression from a merged commit), re-runs the former and mints a forward-fix PR for the latter while preserving the original commit's intent, then hands that PR to the PR watcher lanes. Owns failures rooted in the integration branch that `pr-checks` hands over. Singleton. Run with "/loop <interval> start".
+description: Deploy-health lane. Watches the integration environment's deploy workflow (deploy step, migrations, post-deploy smoke) and keeps it green by fixing forward, never with a revert or a skipped test. Re-runs transient failures, opens a fix PR for real ones that keeps the original commit's intent, and hands that PR to the PR lanes. Takes integration-branch failures from pr-checks. Singleton. Run with "/loop <interval> start".
 tools: Agent, Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---

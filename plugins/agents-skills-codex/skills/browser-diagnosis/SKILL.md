@@ -1,6 +1,6 @@
 ---
 name: browser-diagnosis
-description: "Reproduce and root-cause a front-end bug in a real browser using whichever browser MCP is connected — Chrome (claude-in-chrome), Playwright, Cypress, or Chrome DevTools — not just one. Drive the page as the signed-in user, watch the network and console, capture the failing request/response, shim/mock to isolate the fault, and record a repro, then hand the evidence to the issue being filed. Use whenever a symptom needs live-browser evidence (the toast says failed but it saved, a column shows zero, a click 404s) and from the /…-use-browser command family (and the engine-pinned /…-use-chrome, /…-use-playwright, /…-use-cypress variants), the /…-use-aws-browser commands, and the diagnostician agent. Picks the available MCP automatically and degrades gracefully when none is connected."
+description: "Reproduce and root-cause a front-end bug in a real browser through whichever browser MCP is connected: Chrome, Playwright, Cypress or Chrome DevTools. Drives the page, captures the failing request, response and console, isolates the fault, and records the repro for the issue. Use when a symptom needs live-browser evidence (the toast says failed but it saved, a click 404s), and for the -use-browser, -use-chrome, -use-playwright, -use-cypress and -use-aws-browser commands."
 ---
 
 # Browser Diagnosis (any browser MCP)

@@ -1,6 +1,6 @@
 ---
 name: ci-speed-hunting
-description: "Find and fix CI that is green but slow, so the merge queue drains faster. The target is wall-clock time, not correctness. Covers mining CI timing for the critical path, naming the bottleneck (unbalanced matrix, cold cache, missing or too-broad path filter, serial needs-chain, redundant rebuild), proving the fix keeps the same coverage, and measuring before and after. Speed comes from doing the same work faster or skipping provably irrelevant work, never from deleting tests, narrowing greps, dropping shards or removing a gate. Use whenever chasing CI latency, \"CI is too slow\", \"speed up the checks\", \"why does the merge queue take so long\", re-sharding an E2E matrix, adding or fixing a cache, tuning changed-paths tiering, or running the ci-speed-hunter lane. Distinct from ci-flake-hunting, which owns failures and flakes: speed never touches a red job."
+description: "Make green but slow CI faster without losing coverage: find the critical path, name the bottleneck (unbalanced shards, cold cache, loose path filter, serial needs-chain), fix it, and measure before and after. Never deletes tests or drops a gate. Use for \"CI is too slow\", \"speed up the checks\", \"why does the merge queue take so long\", re-sharding, caching, changed-paths tiering, or the ci-speed-hunter lane. Not for failures or flakes (ci-flake-hunting)."
 ---
 
 # CI Speed Hunting (authoritative latency-reduction method)

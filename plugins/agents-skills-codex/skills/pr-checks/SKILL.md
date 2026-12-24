@@ -1,6 +1,6 @@
 ---
 name: pr-checks
-description: Single-lane interval watcher that keeps open agent PRs green and mergeable — the CI + conflict + merge-queue medic lane of a multi-agent fleet. Watches for failing required checks, DIRTY/conflicted branches, AND merge_group (queue) failures that head checks are blind to; fixes them, dequeues + drafts poison-pill PRs that drop a whole ALLGREEN group, and re-arms innocent PRs ejected by a group drop. Loops on an interval ("/loop <interval> start"). Use when running a CI/checks lane, when a PR is green on its own head yet never merges, when one bad PR stalls the entire merge queue, or when telling a real poison pill apart from a flake or an innocent ejection.
+description: "Watcher lane that keeps open agent PRs green and mergeable: fixes failing required checks and conflicts, and checks for merge-queue (merge_group) failures that head checks miss. Drafts a PR that breaks its group and re-arms PRs ejected through no fault of their own. Loops with \"/loop <interval> start\". Use to run the checks lane, when a PR passes its own checks but fails or stalls in the queue, when CLEAN PRs sit unqueued, or to tell a poison pill from a flake."
 ---
 
 # PR Checks Watcher

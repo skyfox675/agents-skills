@@ -1,6 +1,6 @@
 ---
 name: gh-issue-locking
-description: "Claim/lock/release protocol for GitHub issues worked by AI agents, with multi-operator coordination etiquette. Use whenever an orchestrator is about to claim, dispatch, or start work on an issue (lock BEFORE dispatch, always); whenever a PR linked to a claimed issue merges or closes (release the lock and explicitly close the issue — GitHub auto-close does not fire on non-default integration branches); whenever you find an issue carrying a lock label or lock comment and must decide active-vs-stale; and during any batch flow that claims multiple issues in one pass — even if the user only says \"pick up the next issue\", \"work #N\", \"fix\", \"release the lock\", or \"why is this issue still open\". Also covers bundled-issue locks, stale-lock reclaim, the multi-claim race re-check, and what to do when another operator already holds the lock."
+description: "Claim, lock and release protocol for GitHub issues that agents work on. Use before you claim, dispatch or start an issue (lock first, always), when its PR merges or closes (release the lock and close the issue yourself; GitHub doesn't on an integration branch), when a lock label or comment may be stale, when another operator holds it, when claiming several issues in one pass, or on \"pick up the next issue\", \"work #N\", \"why is this issue still open\". For Jira, use jira-issue-locking."
 ---
 
 # gh-issue-locking: Claim, Coordinate, Release

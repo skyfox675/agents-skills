@@ -1,6 +1,6 @@
 ---
 name: figma-specs
-description: "Snapshot a Figma file into living design specs keyed to stable node IDs and component, style and variable keys, so links still resolve after designers rename or move things. Each component is mapped to its code by a map the repo owns (Code Connect is optional). A refresh re-reads Figma, diffs by stable ID, and reports pure reorganization (no code change) separately from real token, size and state changes, with the exact code to re-touch. Use when designs or the Figma file organization keep changing and the code keeps needing re-touches, to establish or refresh the design spec set, or when asked to track Figma changes, detect design drift, or sync design to code. For what a component or screen must do, use writing-specs; these snapshots link to those spec IDs."
+description: "Snapshot a Figma file into design specs keyed to stable node IDs and component, style and variable keys, each mapped to its code. A refresh separates pure reorganization from real token, size and state changes and lists the code to re-touch. Use when designs or the Figma file keep changing, to create or refresh the design specs, or to track Figma changes, detect design drift or sync design to code. For what a component or screen must do, use writing-specs."
 ---
 
 # Figma Specs: track design drift without re-touching everything

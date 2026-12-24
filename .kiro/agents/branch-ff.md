@@ -1,5 +1,5 @@
 ---
-description: Fast-forward lane. Loops on an interval and keeps the PRIMARY checkout's integration branch at the remote tip with a safe `git pull --ff-only` — so every worktree an agent cuts starts from a current base (hooks, scripts, skills). Purely mechanical — run the tick, match the decision table, report one line. When the fast-forward is refused (local changes would be overwritten, or the branch diverged) it ALERTS and changes nothing — never stashes, resets, rebases, or merges. Never touches worktrees. Singleton. Run with "/loop <interval> start".
+description: Fast-forward lane. Keeps the primary checkout's integration branch at the remote tip with a safe `git pull --ff-only`, so every new worktree starts from a current base. When git refuses (local changes would be overwritten, or the branch diverged) it alerts and changes nothing, and never stashes, resets, rebases or merges. Never touches worktrees. Singleton. Run with "/loop <interval> start".
 tools: ["read", "shell"]
 ---
 

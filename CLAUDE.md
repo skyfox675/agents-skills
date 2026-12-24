@@ -65,7 +65,7 @@ Substitutes from other providers are acceptable **only if they match on both axe
 ## Conventions
 
 - Write artifact bodies in plain, tool-neutral language. Avoid assuming a specific local environment.
-- Keep frontmatter `description` action-oriented and specific — it is what each tool uses to decide when to trigger the skill/agent.
+- Keep frontmatter `description` action-oriented and specific — it is what each tool uses to decide when to trigger the skill/agent. Keep it under 500 characters: every session loads all of them.
 - Validate by structure (valid frontmatter, required keys present, name unique). A script that ships inside a skill gets tests in `tests/`; run them with `make test`.
 - **Specs have one format.** Anything here that writes, cites or checks a requirement spec follows the `writing-specs` skill: one HTML file per spec, permanent IDs such as `FEAT-LOAN-001.R1.S1`, and a state on every scenario. Point at that skill; don't restate its rules or invent a second format. The `figma-specs` snapshots are data, not requirement specs, and keep their own layout.
 - **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode between agents and in loop ticks to conserve tokens, write the final report to the operator in plain, short sentences, and write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

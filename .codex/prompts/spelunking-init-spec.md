@@ -1,5 +1,5 @@
 ---
-description: Deep-dive the codebase and distil it into living HTML specs — spawn survey agents to auto-discover the domains, confirm the type and area codes with you, fan out one agent per domain to infer rules/conventions/invariants with verified file:line evidence, verify the claims, and write the specs (specs/<ID>.html + specs/codes.json) beside the code in the writing-specs format. For onboarding to or mapping an unknown/evolving app. Optional path/domain args scope the dive. Example — /spelunking-init-spec, or /spelunking-init-spec src/payments
+description: Map the codebase into living HTML specs. Finds the domains, confirms the type and area codes with you, sends one agent per domain to infer rules with verified file:line evidence, and writes specs/<ID>.html and specs/codes.json. For onboarding to an unknown or changing app. Optional path or domain arguments narrow the scope. Example — /spelunking-init-spec, or /spelunking-init-spec src/payments
 argument-hint: "[path | domain ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]"
 ---
 
