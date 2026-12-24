@@ -239,9 +239,8 @@ project = <jira-project-key>
 
 `labels NOT IN (…)` alone skips every issue without labels, so keep the `is EMPTY` half.
 The jira-issue-filing skill binds the two waiting statuses. If the project uses labels
-for them, drop the `status` line: JQL rejects an unknown status. With the `priority-P0`
-label fallback, run the query once per priority label, P0 first: `ORDER BY priority`
-can't sort labels.
+instead, drop the `status` line: JQL rejects an unknown status. With the `priority-P0`
+label fallback, run the query once per priority label, P0 first.
 
 If you discover an issue was dispatched in error against a hold: stop the agent,
 revert anything pushed, and re-state the hold in a comment defensively (label stays).
