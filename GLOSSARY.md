@@ -124,10 +124,50 @@ See `writing-specs`, and `spelunking-specs` for getting specs out of existing co
 
 ## Supporting terms
 
-**Lane.** The bounded set of work one agent owns. Everything outside it gets logged and left alone, even when it is obviously broken. Lanes are what let several agents run at once without racing.
+### lane
 
-**Tick.** One firing of a loop. Ticks are idempotent by design, so a tick that finds nothing to do costs a second and is still worth running. Never skip one because it "probably already ran".
+The bounded set of work one agent owns. Everything outside it gets logged and left alone, even when it is obviously broken. Lanes are what let several agents run at once without racing.
 
-**Primary checkout.** The original clone. Agents work in **worktrees** cut from it, which is why the primary should normally be clean, and why a blocked fast-forward there is treated as an anomaly worth alerting on rather than something to stash away.
+### tick
 
-**Singleton.** A lane with exactly one agent in it. Two of the same hunter collide on the same files and duplicate the same expensive work.
+One firing of a loop. Ticks are idempotent by design, so a tick that finds nothing to do costs a second and is still worth running. Never skip one because it "probably already ran".
+
+### primary checkout
+
+The original clone. Agents work in **worktrees** cut from it, which is why the primary should normally be clean, and why a blocked fast-forward there is treated as an anomaly worth alerting on rather than something to stash away.
+
+### singleton
+
+A lane with exactly one agent in it. Two of the same hunter collide on the same files and duplicate the same expensive work.
+
+## Everyday words
+
+For readers who don't write code.
+
+### ticket
+
+A written bug report or request, kept on GitHub (which calls it an issue) or in Jira. A **groomed** ticket is clear enough to build without another question: it says what is wrong, where in the code, and how to tell that it's fixed.
+
+### pull request
+
+A proposed code change, PR for short. It waits on GitHub while automatic checks run and reviewers comment.
+
+### merge
+
+Making a pull request part of the project's main code. In a **merge queue**, GitHub tests the waiting pull requests once more and merges them in turn.
+
+### command
+
+A shortcut you type, starting with `/`, such as `/gh-issue`. Each one runs a fixed workflow.
+
+### skill
+
+Instructions the AI loads by itself when your task matches them. A skill is a folder with a `SKILL.md` file inside.
+
+### agent
+
+An AI worker with one job and its own instructions. An agent that another agent or a command starts is a **sub-agent**.
+
+### MCP server
+
+A connector between your AI tool and another service, such as Jira, Figma or a browser. MCP stands for Model Context Protocol.

@@ -14,6 +14,7 @@ from test_lanes import lanes
 from test_skills import MAX_DESCRIPTION, ROOT, frontmatter, read
 
 AGENTS = os.path.join(ROOT, ".claude", "agents")
+LANES_DOC = os.path.join(ROOT, "docs", "agents-and-lanes.md")
 SCHEDULING = {"CronCreate", "CronList", "CronDelete", "ScheduleWakeup"}
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 COLORS = {"red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"}
@@ -65,20 +66,20 @@ class AgentTools(unittest.TestCase):
         self.assertEqual(len(tools), len(set(tools)), "a tool is listed twice")
 
     @for_each_agent
-    def test_lane_flags_match_the_readme(self, name, fields, tools, body):
-        """Claude Code ignores effort and autoCompactWindow with --agent, so the README's flags carry them."""
+    def test_lane_flags_match_the_docs(self, name, fields, tools, body):
+        """Claude Code ignores effort and autoCompactWindow with --agent, so the flags in docs/agents-and-lanes.md carry them."""
         flags, window = "--effort " + fields["effort"], fields.get("autoCompactWindow")
         if window:
             self.assertGreaterEqual(int(window), 100000, "Claude Code ignores a smaller window")
             flags += " --autocompact %dk" % (int(window) // 1000)
-        rows = re.findall(r"^\| (.*) \| (?:\d+ min|you choose) \| `(.*)` \|$", read(os.path.join(ROOT, "README.md")), re.M)
+        rows = re.findall(r"^\| (.*) \| (?:\d+ min|you choose) \| `(.*)` \|$", read(LANES_DOC), re.M)
         listed = [row for names, row in rows if "`%s`" % name in names]
         self.assertEqual(listed, [flags] if name in lanes.LANES else [])
 
     @for_each_agent
     def test_tier_and_effort_match_the_docs(self, name, fields, tools, body):
         tier = {"haiku": "cheap", "sonnet": "workhorse", "opus": "premium"}[fields["model"]]
-        self.assertRegex(read(os.path.join(ROOT, "README.md")), r"(?m)^\| `%s` \| %s \|" % (name, tier))
+        self.assertRegex(read(LANES_DOC), r"(?m)^\| `%s` \| %s \|" % (name, tier))
         defaults = read(os.path.join(ROOT, ".claude", "skills", "dispatching-subagents", "references", "model-defaults.md"))
         rows = re.findall(r"^\| \*\*(\w+)\*\* \| (.*?) \|", defaults, re.M)
         self.assertEqual([effort for effort, names in rows if "`%s`" % name in names], [fields["effort"]])
@@ -93,10 +94,10 @@ class AgentTools(unittest.TestCase):
             self.assertEqual("\nmodel: " in head and (inherits is None or inherits not in head), pinned, tool)
 
     @for_each_agent
-    def test_loop_matches_the_readme(self, name, fields, tools, body):
-        """A lane that starts its own loop needs the scheduling tools, and the README's interval."""
+    def test_loop_matches_the_docs(self, name, fields, tools, body):
+        """A lane that starts its own loop needs the scheduling tools, and the interval in docs/agents-and-lanes.md."""
         prompt = fields.get("initialPrompt")
-        rows = re.findall(r"^\| (.*) \| (\d+) min \|", read(os.path.join(ROOT, "README.md")), re.M)
+        rows = re.findall(r"^\| (.*) \| (\d+) min \|", read(LANES_DOC), re.M)
         listed = ["/loop %sm start" % minutes for names, minutes in rows if "`%s`" % name in names]
         loops = prompt and prompt.startswith("/loop")
         self.assertEqual([prompt] if loops else [], listed)

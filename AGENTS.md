@@ -18,7 +18,7 @@ Because it is public and reusable, every artifact must be **clean of personal an
 - `.claude-plugin/marketplace.json` + `plugins/agents-skills/` (Claude Code) and `.cursor-plugin/marketplace.json` + `plugins/agents-skills-cursor/` (Cursor) and `.agents/plugins/marketplace.json` + `plugins/agents-skills-codex/` (Codex/ChatGPT, skills only) — this repo is its own plugin marketplace for all three ecosystems. The plugin payload is **generated** from `.claude/{skills,agents,commands,hooks}` via `make build-plugin`; never hand-edit it. Released by `.github/workflows/release-plugin.yml` as CalVer `YYYY.M.D.N`, tagged `v<version>`, with one zip per plugin + per-skill zips.
 - `.claude/settings.json` — Claude Code config (`model: opus`, `includeCoAuthoredBy: false`). The `opus` pin is the maintainer's choice for sessions in this repo, not the default the artifacts recommend.
 - `CLAUDE.md` — Claude Code's copy of this guidance.
-- `README.md` — human entry point.
+- `README.md` — human entry point: short, and readable for people who don't code. Details go in `docs/` (`setup.md`, `commands-and-skills.md`, `agents-and-lanes.md`); a new command, skill or agent gets its table row there.
 - `GLOSSARY.md` — the repo's vocabulary (slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec). The distinctions are load-bearing.
 
 ## Two kinds of skill
