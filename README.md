@@ -9,7 +9,7 @@ Four kinds of thing live here:
 - **Agents** are the specialized workers those commands spawn, already wired up. A locator, an implementer, a reviewer, and a dozen more.
 - **MCPs** are optional connectors for Jira, AWS, a browser, or Figma. Install only the ones your flows need.
 
-The whole set is tuned to get an accurate answer for as few tokens as it can manage. It talks in a terse "caveman" mode and pushes cheap work down to cheap models. The model policy lives in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md) and [`CLAUDE.md`](CLAUDE.md).
+The whole set is tuned to get an accurate answer for as few tokens as it can manage. It talks in a terse "caveman" mode and pushes cheap work down to cheap models. The model policy lives in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md) and [`CLAUDE.md`](CLAUDE.md).
 
 Do the Quickstart for whichever tool you use. The full inventory is under [What's included](#whats-included).
 
@@ -230,8 +230,8 @@ A common flow: groom a vague ticket, size it with recon, build it with dispatch,
 | `/…-use-aws-chrome` · `/…-use-aws-playwright` · `/…-use-aws-cypress` | The same full-stack dive, browser phase pinned to one engine. |
 | `/gh-issue-groom` · `/jira-issue-groom` | Takes a vague existing ticket and asks you questions until the story is clear (90 percent or better). It leaves approved acceptance criteria alone unless you say otherwise. |
 | `/gh-issue-recon` · `/jira-issue-recon` | Reads the code and adds an implementation plan, an effort estimate, and the risks to a groomed ticket, so you can size work before building it. |
-| `/spelunking-init-spec` | Digs through an unfamiliar codebase and writes living spec docs that describe how it actually works. |
-| `/spelunking-refresh-spec` | Updates those specs after the code moves. |
+| `/spelunking-init-spec` | Digs through an unfamiliar codebase and writes living specs that describe how it actually works, in the `writing-specs` format. |
+| `/spelunking-refresh-spec` | Updates those specs after the code moves. It never rewrites a scenario the owner has settled. |
 | `/figma-init-spec` | Snapshots a Figma file into living design specs anchored to stable IDs, so they survive a reorganization. |
 | `/figma-refresh-spec` | Diffs Figma against the design specs and reports drift, separating real changes from pure moves. |
 | `/dispatch` | Runs an N-agent loop that picks up ready tickets, builds them, and drives the PRs to merge. |
@@ -257,7 +257,8 @@ These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so
 | `gh-issue-labels` · `jira-issue-fields` | The label and field control plane: priority, model tier, do-not-touch holds. |
 | `grooming-issues` | Clarifies a vague ticket's intent to 90 percent before any work starts. |
 | `technical-recon` | Sizes a groomed ticket: implementation approach, effort, risks. |
-| `spelunking-specs` | Digs a codebase into living, versioned spec docs. |
+| `writing-specs` | How to write a spec: one HTML file in git with permanent IDs, plain-word requirements and Given/When/Then scenarios, each marked settled, assumed or problem. Comes with a template, an example, and a script that draws the scenario map and checks the file. |
+| `spelunking-specs` | Digs a codebase into living specs in that format. What it finds in code stays assumed until the owner confirms it. |
 | `browser-diagnosis` | Reproduces a front-end bug in whichever browser MCP is connected (Chrome, Playwright, or Cypress) and captures the evidence. |
 | `figma-specs` | Tracks Figma design drift using stable IDs and a repo-owned design-to-code map, so a file reorganization does not trigger needless re-touches. |
 
@@ -277,13 +278,22 @@ The helper skills below point at tools maintained elsewhere. You install them in
 
 These are the workers the commands spawn, plus the single-lane watchers and CI hunters you run continuously with `/loop`. Each one runs on the cheapest model that fits, which is how heavy work stays cheap. The canonical agents live in `.claude/agents/`. Running `make sync-agents` generates the Cursor (`.cursor/agents/`), Copilot (`.github/agents/`), Kiro (`.kiro/agents/`), OpenCode (`.opencode/agents/`), and Codex (`.codex/agents/`) copies, so every supported tool gets them.
 
+To run a lane, give it a session of its own. Start Claude Code as that agent, then set the interval:
+
+```text
+claude --agent pr-checks
+/loop 10m start
+```
+
+If you installed the plugin and the name isn't found, use `claude --agent agents-skills:pr-checks`. The loop lasts as long as the session. A lane that another session starts as a sub-agent can't keep a schedule, so it runs one tick and reports.
+
 | Agent | Tier | Backs | What it does |
 |---|---|---|---|
 | `scout` | cheap | every command | Read-only `file:line` locator, the mechanical-offload worker. |
 | `builder` | workhorse | small dispatches | Surgical one- or two-file edits. Refuses bigger scope. |
 | `reviewer` | workhorse | `/dispatch`, pre-merge | Adversarial diff review, tagged by severity. |
 | `implementer` | workhorse | `/dispatch` dev slots | Builds one issue, writes tests, opens a PR. |
-| `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, hands the PR off at open. |
+| `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, and refills the slot as soon as the PR opens. Run it with `pr-checks` and `pr-comments`, which take the PR from there. |
 | `pr-rescuer` | workhorse | `/rescue` | Unsticks stuck PRs and red CI. |
 | `pr-comments` | workhorse | `/loop` review lane | Drives bot and human review threads to resolved, then arms auto-merge. |
 | `pr-checks` | workhorse | `/loop` CI lane | Keeps checks green and the merge queue healthy. Head-green is not queue-green. |
@@ -305,14 +315,14 @@ Most commands need nothing extra. These add capabilities for specific command fa
 | Tool / MCP | Powers | Required? | Install |
 |---|---|---|---|
 | GitHub `gh` CLI | the `gh-issue-*` commands, `/dispatch`, `/rescue` | yes, for the GitHub flow | install the GitHub CLI, then `gh auth login` |
-| Atlassian (Jira) MCP | the `jira-issue-*` commands | yes, for the Jira flow | add Atlassian's official MCP under server key `atlassian`, then authenticate |
+| Atlassian (Jira) MCP | the `jira-issue-*` commands | yes, for the Jira flow | `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`, then authenticate with `/mcp` |
 | AWS CLI | the `*-use-aws*` commands | optional (cloud-traced diagnosis) | install the AWS CLI and configure read-only credentials |
-| A browser MCP (pick one) | the `*-use-browser`, `-chrome`, `-playwright`, and `-cypress` commands | optional (front-end diagnosis) | Playwright: `claude mcp add playwright npx @playwright/mcp@latest`. Cypress: `npx cypress-mcp --project .` (server key `cypress`, needs Cypress 12 or newer plus `npx playwright install chromium`). Chrome: the claude-in-chrome extension. Chrome DevTools: `chrome-devtools-mcp`. |
-| Figma MCP | the `figma-*` commands | optional (design drift) | register the Figma Dev Mode MCP under server key `figma`, per Figma's setup docs, then authenticate. `/plugin install figma@claude-plugins-official` also works, but it exposes `mcp__plugin_figma_figma__*`, so allowlist that prefix if you use it. |
+| A browser MCP (pick one) | the `*-use-browser`, `-chrome`, `-playwright`, and `-cypress` commands | optional (front-end diagnosis) | Playwright: `claude mcp add playwright npx @playwright/mcp@latest`. Cypress: build [yashpreetbathla/cypress-mcp](https://github.com/yashpreetbathla/cypress-mcp) and register it under server key `cypress` (steps in the `browser-diagnosis` skill; the npm package called `cypress-mcp` is a different tool). Chrome: the claude-in-chrome extension. Chrome DevTools: `chrome-devtools-mcp`. |
+| Figma MCP | the `figma-*` commands | optional (design drift) | `/plugin install figma@claude-plugins-official`, or register Figma's MCP under server key `figma`, then authenticate. Both work as they are. |
 
-Register each MCP under the server key shown: `playwright`, `cypress`, `chrome-devtools`, `figma`, `atlassian`. The bundled command `allowed-tools` and agent `tools` pre-approve `mcp__<key>__*`. A different key means permission prompts on commands and missing access for agents, so either match the key or allowlist your prefix in `.claude/settings.json`.
+Register each MCP under the server key shown: `playwright`, `cypress`, `chrome-devtools`, `figma`, `atlassian`. The bundled commands pre-approve `mcp__<key>__*` in `allowed-tools`, and the agents can use only what their `tools` line names. With a different key, commands ask for permission (allowlist your prefix in `.claude/settings.json`) and agents don't see the server at all (add your prefix to the agent's `tools`).
 
-Which model each tool uses per platform is in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md). The helper skills (caveman, humanizer, docx, and the rest) install in the Quickstart above.
+Which model each tool uses per platform is in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md). The helper skills (caveman, humanizer, docx, and the rest) install in the Quickstart above.
 
 ## Git hooks
 
@@ -331,8 +341,8 @@ To install, run `sh hooks/install.sh`, which points `core.hooksPath` at `hooks/`
 
 ## Going deeper
 
-- [`GLOSSARY.md`](GLOSSARY.md) defines the words this repo uses in a specific way: slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed. Read it first if the lane names look interchangeable, because they are not.
-- [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md) covers which model each task uses, per platform, and how to save tokens.
+- [`GLOSSARY.md`](GLOSSARY.md) defines the words this repo uses in a specific way: slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec. Read it first if the lane names look interchangeable, because they are not.
+- [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md) covers which model each task uses, per platform, and how to save tokens.
 - [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md) cover the conventions, the model policy, and how the six tools stay in sync.
 - [`.claude/skills/`](.claude/skills) holds every skill. The pointer skills list their own install steps.
 - To edit a command or agent, change it in `.claude/commands/` or `.claude/agents/`, then run `make sync` to regenerate the Cursor, Copilot, Kiro, OpenCode, and Codex copies.

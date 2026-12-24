@@ -1,6 +1,6 @@
 ---
 name: pr-cleanup
-description: Single-lane interval watcher that tidies up after agent PRs close — the post-merge janitor lane of a multi-agent fleet. Acts ONLY on closed PRs — deletes merged local branches, removes spent worktrees, closes the linked GitHub/Jira issue on merge, and releases the claim lock. Critical when PRs land on an integration branch (not the repo default), because GitHub then does NOT auto-close "Closes #N" issues. A PR closed WITHOUT merging leaves its issue open and re-dispatchable (lock released but issue not closed). Loops on an interval ("/loop <interval> start"). Use when running a cleanup lane, when merged issues stay open, when local disk/worktrees pile up, or when a dead dispatch leaks a lock.
+description: "Watcher lane that tidies up after agent PRs close: deletes merged local branches, removes spent worktrees, closes the linked GitHub or Jira issue on merge, and releases the claim lock. A PR closed without merging frees the lock and leaves the issue open. Loops with \"/loop <interval> start\". Use to run the cleanup lane, when merged issues stay open, when branches or worktrees pile up, or when a dead dispatch leaks a lock."
 ---
 
 # PR Cleanup Watcher
@@ -26,11 +26,11 @@ Project-agnostic; the adopting project defines these in its own CLAUDE.md. Used 
 
 A **single-lane, interval-driven loop** — one concern, scanned end-to-end every tick (`/loop <interval> start`). Distinct from the N-slot event loop in `orchestrating-slots` and the one-shot `pr-rescuer`. One watcher per lane; lanes do not cross.
 
-This lane is light and read-mostly — cleanup is bounded shell + tracker API. Run it on the workhorse tier and delegate noisy scans (branch lists, worktree audits) to the cheap tier (`caveman:cavecrew-investigator`, or a fixed command parsed), keeping output compressed. It writes no application code, so there is no fix-sub-agent slot count here.
+This lane is light and read-mostly — cleanup is bounded shell + tracker API. Run it on the workhorse tier and filter noisy scans (branch lists, worktree audits) in the command itself. It writes no application code, so it has no slot count.
 
 ## Lane (do not cross)
 
-You OWN: deleting merged local branches, removing spent `<worktree-dir>/*` worktrees, closing linked issues on merge, releasing the `<claim-lock>` (removing the claim marker + clearing assignee).
+You OWN: deleting merged local branches, removing spent `<worktree-dir>/*` worktrees, closing linked issues on merge, releasing the `<claim-lock>`.
 
 You do NOT touch: dispatching issues (the dispatch lane — `dispatching-subagents` / `orchestrating-slots`), CI/conflicts/queue (the `pr-checks` lane), open review threads (the `pr-comments` lane), deploy/infra health (a deploy lane, if your fleet runs one). Act on **closed PRs only** (MERGED or closed-unmerged) — never on open PRs, and never force a merge.
 
@@ -39,8 +39,8 @@ You do NOT touch: dispatching issues (the dispatch lane — `dispatching-subagen
 **Agent PR (shared definition across lanes):** a **closed** PR — merged OR closed-unmerged — whose author OR assignee = your login (`gh api user --jq .login`). Scope to YOUR login only; never clean another operator's branches/worktrees/issues.
 
 1. Find recently closed agent PRs not yet cleaned (both MERGED and closed-unmerged).
-2. **MERGED** → full close-out (see the issue-locking skill's close-on-merge protocol): close the linked issue (`Closes #N`) and/or transition the Jira issue to its done state, remove the `<claim-lock>` claim marker, clear the assignee, post a brief closing note.
-3. **Closed-unmerged (abandoned PR)** → release the lock so the issue is re-dispatchable: remove the claim marker, clear the assignee, post a note that the PR closed without merging. **Do NOT close the issue — leave it open.** This is the backstop for a dispatch that opened a PR then died: the lock is freed but the work is still tracked.
+2. **MERGED** → full close-out (see the issue-locking skill's close-on-merge protocol): close the linked issue (`Closes #N`) and/or transition the Jira issue to its done state, remove the `<claim-lock>` claim marker, post a brief closing note. **Keep the assignee:** on finished work it records who landed it.
+3. **Closed-unmerged (abandoned PR)** → release the lock so the issue is re-dispatchable: remove the claim marker **and** the assignee, post a note that the PR closed without merging. A leftover assignee makes the issue look claimed, and nobody picks it up. **Do NOT close the issue — leave it open.** This is the backstop for a dispatch that opened a PR then died: the lock is freed but the work is still tracked.
 4. **Local cleanup** (either case): delete the closed branch, `git worktree remove` the spent worktree under `<worktree-dir>`, prune.
 5. **Salvage caution:** before deleting any worktree/branch, confirm it belongs to a closed PR and not to in-flight work — a parallel actor may own it (see *Stalled-agent recovery* in `dispatching-subagents`). When unsure, skip and report; do not delete.
 
@@ -50,7 +50,7 @@ GitHub auto-closes an issue from `Closes #N` **only when the PR merges into `<de
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This lane runs in a repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for working output. Delegate noisy scans (branch lists, worktree audits) to the cheap tier and parse a fixed command's output rather than reading it whole.
+This lane runs in a repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for working output. Filter a noisy scan's output (branch lists, worktree audits) rather than reading it whole.
 
 Report per tick: `closed N (merged M / abandoned A), issues closed: #x, locks released: #y, branches/worktrees removed: K`.
 

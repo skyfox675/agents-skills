@@ -1,6 +1,6 @@
 ---
 name: token-bleed-hunting
-description: The authoritative method for hunting TOKEN BLEED — tokens an AI coding agent spends that buy no work — from OpenTelemetry metrics and events (Claude Code first-class) and local session transcripts, then fixing it forward in the repo's harness config so every future session is cheaper at the same capability. Encodes the loop — MINE telemetry for one repo against a rolling baseline, normalized per session and per unit of work → DIAGNOSE the bleed class (cache-busting / low cache-hit ratio, bloated always-loaded context, unbounded tool output, model-tier mismatch, retry and permission churn, compaction thrash, subagent overspawn, redundant re-reads, verbose output) → CONFIRM the cause in transcripts and tie it to a file → PROVE the fix keeps capability → FIX FORWARD via a PR that records the baseline and projected saving → VERIFY after merge that the saving landed → REPEAT. And the hard lines — cut waste, never work; harness config only, never application code; aggregate numbers only, never prompt or transcript content. Use whenever chasing agent token spend or cost, "where are our tokens going", "why did the Claude bill jump", a low cache-hit ratio, a high session start floor, CLAUDE.md or MCP bloat, huge tool results, querying claude_code.token.usage / cost.usage / api_request in any backend, checking whether a token-saving change worked, or running the token-bleed-hunter lane. Distinct from ci-speed-hunting (CI wall-clock time) and caveman (this session's output style).
+description: "Find tokens an AI coding agent spends for no benefit and fix the cause in the repo's harness config, measured from OpenTelemetry data and session transcripts. Use for agent token spend or cost, \"where are our tokens going\", low cache-hit ratio, high session start floor, CLAUDE.md or MCP bloat, huge tool results, repeated compaction, claude_code.token.usage queries, checking a saving landed, or the token-bleed-hunter lane. Not CI time (ci-speed-hunting) or terse output (caveman)."
 ---
 
 # Token Bleed Hunting
@@ -9,7 +9,7 @@ Every agent session in a repo pays for the same always-loaded context, the same 
 
 **Token bleed** is spend that buys no work: a cache prefix rewritten when it could have been read, a 200 KB test log the agent skims for one line, a top-tier model listing files, a permission prompt re-asked forty times, a session that compacts and then re-reads everything it just forgot. It is not "a lot of tokens". A hard task that spends a lot of tokens well is not bleed.
 
-This skill builds on `MODEL-DEFAULTS.md` (the tier policy a model-mismatch fix applies), `driving-prs-to-merge` (PR mechanics) and `caveman` (its own token discipline). Where a "just make it cheaper" instinct conflicts with the capability rule below, this skill wins.
+This skill builds on `references/model-defaults.md` in the `dispatching-subagents` skill (the tier policy a model-mismatch fix applies), `driving-prs-to-merge` (PR mechanics) and `caveman` (its own token discipline). Where a "just make it cheaper" instinct conflicts with the capability rule below, this skill wins.
 
 ## Project bindings
 
@@ -27,7 +27,7 @@ Project-agnostic; the adopting project defines these in its own `CLAUDE.md`.
 | `<baseline-window>` | The comparison window before it. Default the prior `28d` |
 | `<min-sessions>` | Minimum sessions in a window before any number is trusted. Default `20` |
 
-If `<repo-filter>` is not set, nothing measured can be attributed to this repo, so fixing that comes first. `OTEL_METRICS_INCLUDE_REPOSITORY=1` derives the repo from git, so setting it once in user or managed settings tags every repo. Report that as the recommendation. If the operator wants it per repo instead, the lane's first job is a PR that sets it in the repo's `.claude/settings.json` `env` block (see [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md) § Setup). That setup PR is exempt from `<min-sessions>` and the baseline: it enables measurement and claims no saving. Until the filter exists, scope queries to Claude Code only (`service_name="claude-code"`, or `exported_job="claude-code"` behind a collector's Prometheus exporter), mark every finding **unattributed**, and open no fix PR.
+If `<repo-filter>` is not set, nothing measured can be attributed to this repo, so fixing that comes first: read "No repo filter yet" in [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md). Until the filter exists, mark every finding **unattributed** and open no fix PR.
 
 ## The one rule
 
@@ -37,27 +37,27 @@ Out of bounds, always:
 
 - Deleting an instruction that encodes a real constraint (security, testing, a gotcha someone hit) because it is long. Move it to an on-demand location with a pointer, or tighten its wording. Don't drop it.
 - Removing a skill, agent, command or MCP server that sessions in the window still use.
-- Downgrading the model on work that needs reasoning: design, review, debugging, anything `MODEL-DEFAULTS.md` puts on workhorse or premium.
+- Downgrading the model on work that needs reasoning: design, review, debugging, anything `model-defaults.md` puts on workhorse or premium.
 - Capping or filtering tool output so tightly that the agent loses the signal it needs, such as the failing test's name and assertion.
 - Widening a permission allowlist to a destructive or outward-facing command to stop a prompt from repeating. Read-only commands only.
 - Turning prompt caching off, or turning on prompt, tool-detail or raw-body logging.
 
 ## Step 0: classify the bleed
 
-Name the class before you open a file. Each class has a metric signal, a transcript confirmation and a harness-config lever.
+Name the class before you open a file. Each class has a metric signal and a harness-config lever. What confirms it in transcripts is in [`references/transcripts.md`](references/transcripts.md), for Step 2.
 
-| Class | Metric signal | Confirm in transcripts | Lever (harness config) |
-|---|---|---|---|
-| **Cache-busting** | Low cache-hit ratio; `cacheCreation` large relative to `cacheRead`; repeated near-full-prefix writes within a session | What changed in the prefix between turns: a model or effort switch mid-session, an MCP server connecting late, a tool denied mid-session, a hook or instruction injecting volatile text (timestamps, live status dumps) | Stop the churn: pin the model per agent, load MCP servers up front, keep volatile text out of always-loaded files and hook output |
-| **Idle-gap re-writes** | Cache writes cluster after idle gaps longer than the cache TTL | Turn timestamps show long pauses before full re-writes | `promptCacheTtl` / `subagentPromptCacheTtl` `1h` in project settings, but only where the gap pattern repeats (a 1h write costs more than a 5m one) |
-| **Always-loaded bloat** | High **session floor**: input + cache tokens on each session's first request | Size of the `CLAUDE.md`/`AGENTS.md` chain, tool count, skill and agent description lengths, MCP servers loaded | Move rarely-needed sections to a skill or referenced doc; trim descriptions; disable MCP servers with zero calls in the window |
-| **Unbounded tool output** | High `tool_result_size_bytes` by `tool_name`; input tokens jump after specific tools | Which commands or reads return the bulk: full test logs, lockfiles, generated or vendored files, minified bundles | An instruction or agent prompt to use quiet flags, tail or grep logs; `permissions.deny` on reads of generated paths; ignore files; a hook that truncates output |
-| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | The work really is mechanical (lookups, listing, fixed-command-and-parse) | `model:` in that agent's frontmatter, or the dispatch instruction, set per `MODEL-DEFAULTS.md` |
-| **Retry and permission churn** | `api_error` rate and `attempt` > 1; `tool_result` with `success=false` repeating; the same `tool_decision` reject recurring | A hook failing on every call, an instruction naming a path or command that no longer exists, a read-only command re-prompted every session | Fix the hook or the stale instruction; allowlist the read-only command |
-| **Compaction thrash** | Many `compaction` events per session; tokens re-climb after each | Long-running loops that keep raw logs in the main thread, then re-read after compacting | Delegate the bulky reads to subagents that return conclusions; split the agent; shrink the floor |
-| **Subagent overspawn** | `query_source=subagent` share high; `subagent_completed` `total_tokens` large and repeated for the same `agent_type` | Several subagents each loading the same files to answer overlapping questions | Tighter dispatch instructions: one investigator, a narrower brief, cheap tier for lookups |
-| **Redundant re-reads** | High `Read` count per session relative to distinct files | The same large file read many times in one session | A map or summary the agent can read once; instructions that point at the right section |
-| **Verbose output** | High `output` tokens per request (output is the most expensive token type) | Whole files echoed back, long recaps, repeated plans | Output-style or terse-mode instructions in always-loaded config |
+| Class | Metric signal | Lever (harness config) |
+|---|---|---|
+| **Cache-busting** | Low cache-hit ratio; `cacheCreation` large relative to `cacheRead`; repeated near-full-prefix writes within a session | Stop the churn: pin the model per agent, load MCP servers up front, keep volatile text out of always-loaded files and hook output |
+| **Idle-gap re-writes** | Cache writes cluster after idle gaps longer than the cache TTL | `promptCacheTtl` / `subagentPromptCacheTtl` `1h` in project settings, but only where the gap pattern repeats (a 1h write costs more than a 5m one) |
+| **Always-loaded bloat** | High **session floor**: input + cache tokens on each session's first request | Move rarely-needed sections to a skill or referenced doc; trim descriptions; disable MCP servers with zero calls in the window |
+| **Unbounded tool output** | High `tool_result_size_bytes` by `tool_name`; input tokens jump after specific tools | An instruction or agent prompt to use quiet flags, tail or grep logs; `permissions.deny` on reads of generated paths; ignore files; a hook that truncates output |
+| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | `model:` in that agent's frontmatter, or the dispatch instruction, set per `model-defaults.md` |
+| **Retry and permission churn** | `api_error` rate and `attempt` > 1; `tool_result` with `success=false` repeating; the same `tool_decision` reject recurring | Fix the hook or the stale instruction; allowlist the read-only command |
+| **Compaction thrash** | Many `compaction` events per session; tokens re-climb after each | Delegate the bulky reads to subagents that return conclusions; split the agent; shrink the floor |
+| **Subagent overspawn** | `query_source=subagent` share high; `subagent_completed` `total_tokens` large and repeated for the same `agent_type` | Tighter dispatch instructions: one investigator, a narrower brief, cheap tier for lookups |
+| **Redundant re-reads** | High `Read` count per session relative to distinct files | A map or summary the agent can read once; instructions that point at the right section |
+| **Verbose output** | High `output` tokens per request (output is the most expensive token type) | Output-style or terse-mode instructions in always-loaded config |
 
 Several classes usually overlap. Rank by tokens and cost, not by how interesting the class is.
 
@@ -82,7 +82,7 @@ Fewer than `<min-sessions>` in the window → report "insufficient sample" and s
 
 ## Step 2: DIAGNOSE and CONFIRM
 
-Metrics say how much. Transcripts say why. For the top-ranked class, pick three to five sessions where the signal is worst and have a cheap-tier subagent parse them per [`references/transcripts.md`](references/transcripts.md), returning counts and sizes only, never content.
+Metrics say how much. Transcripts say why. For the top-ranked class, pick three to five sessions where the signal is worst and have a cheap-tier subagent parse them with `scripts/transcript-stats.py`, per [`references/transcripts.md`](references/transcripts.md), returning counts and sizes only, never content.
 
 Write one sentence before touching any file: the mechanism, the file that causes it, and the expected saving. For example: *"Cache-hit ratio 38% vs 71% baseline: a hook in `.claude/settings.json:14` prints a fresh timestamp into context each turn, which rewrites the prefix. Expected: ratio back above 65%, about 1.2M cache-write tokens/week saved."*
 
@@ -98,7 +98,7 @@ Each lever has a proof obligation. If you can't produce the proof, pick another 
 
 - **Trimming always-loaded context** → list every removed or moved block. Each one is either a duplicate (cite the other copy), stale (cite the missing path or command), or moved to an on-demand location that a pointer still reaches (cite the pointer). Nothing silently disappears.
 - **Disabling an MCP server, skill or agent** → zero uses in the window: no `tool_result` with that server's tools, no `skill_activated`, no matching `agent.name`. Cite the query.
-- **Model downgrade** → the agent's tool mix and task are mechanical per `MODEL-DEFAULTS.md`. State the rollback criterion in the PR: an increased `success=false` rate or retry rate on that agent after merge.
+- **Model downgrade** → the agent's tool mix and task are mechanical per `model-defaults.md`. State the rollback criterion in the PR: an increased `success=false` rate or retry rate on that agent after merge.
 - **Output caps and quiet flags** → the agent still sees what it needs to decide: the failing test's name and assertion, the error line, the summary count. Show the before and after on one real command.
 - **Permission allowlist** → every added pattern is read-only. No write, delete, network-publish or credential command.
 - **Cache TTL change** → the idle-gap pattern repeats across sessions, and the projected re-write saving exceeds the higher write price (arithmetic in the PR).
@@ -171,14 +171,14 @@ Exactly one `token-bleed-hunter` per repo. Two collide on the same config files,
 
 ## Other harnesses
 
-Claude Code is the first-class target. For another harness, map its counters onto the same four buckets (fresh input, cache read, cache write, output) and the same derived metrics. Harnesses that emit the OpenTelemetry GenAI semantic conventions report `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` on their spans. Where a harness reports no cache split, the cache classes can't be measured: say so instead of guessing. The bleed classes, the capability rule and the privacy rule don't change.
+Claude Code is the first-class target. For another harness, read "Other harnesses" in [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md). If it reports no cache split, the cache classes can't be measured: say so instead of guessing.
 
 ## Token discipline (caveman)
 
 A token hunter that bleeds tokens is a joke nobody wants to pay for. Load the `caveman` skill.
 
 - Never pull raw metric series, event streams or transcripts into your context. Subagents run the queries and parsers and return the ranked table.
-- Cheap tier for every query and parse: the `scout` agent, or any Bash-capable subagent pinned to the cheap tier per `MODEL-DEFAULTS.md`. A code locator that only returns `file:line` tables is the wrong tool here; the job is running a query and reducing it to numbers. Workhorse for the config edit, once you have named the exact change. Never the cheap tier for edits.
+- Cheap tier for every query and parse: the `scout` agent, or any Bash-capable subagent pinned to the cheap tier per `model-defaults.md`. A code locator that only returns `file:line` tables is the wrong tool here; the job is running a query and reducing it to numbers. Workhorse for the config edit, once you have named the exact change. Never the cheap tier for edits.
 - One query per tool call. For Prometheus and Loki use [`scripts/telemetry-query.sh`](scripts/telemetry-query.sh), which returns numbers only and refuses bare selectors. Shell loops and multi-statement scripts are often refused by permission guards, and every refusal is a wasted round trip.
 - The tick should cost a small fraction of the bleed it finds. If telemetry reports your own lane's spend (`agent.name=token-bleed-hunter`), include it in the tick report.
 - Status line, one shape everywhere: `window <w>; <n> sessions; cache-hit <x>% (base <y>%); floor <f>k; top=<class> ~<t> tok/wk → <lever> → PR #<x> (proj −<t> tok/wk); verified #<y> <verdict>`. Null forms: `base n/a`, `top=none (<reason>)`, `PR none`, `verified none`. Example: `window 7d; 214 sessions; cache-hit 38% (base 71%); floor 41k; top=cache-busting ~1.2M tok/wk → hook timestamp → PR #x (proj −1.1M tok/wk); verified #y landed`.

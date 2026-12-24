@@ -1,6 +1,6 @@
 ---
 name: ci-speed-hunting
-description: The authoritative method for hunting, diagnosing, and fixing CI SLOWNESS so the merge queue drains faster and throughput rises — the target is wall-clock latency, NOT correctness (a job that is GREEN but slow). Encodes the loop — MINE CI timing for the real long poles → DIAGNOSE the bottleneck class (under-sharded matrix, cold cache, missing/too-broad path-filter tier, serial needs-chain, redundant rebuild) → PROVE the fix keeps identical coverage → FIX FORWARD → VERIFY the before/after delta at unchanged coverage → REPEAT. And the hard line — speed comes from doing the same work faster or skipping PROVABLY irrelevant work, NEVER from deleting tests, narrowing greps, dropping shards, or removing a gate. Use whenever chasing CI latency, "CI is too slow", "speed up the checks", "why does the merge queue take so long", re-sharding an E2E matrix, adding or fixing a cache, tuning changed-paths tiering, or running the ci-speed-hunter lane. Distinct from ci-flake-hunting (which owns failures and flakes — speed never touches a red job).
+description: "Make green but slow CI faster without losing coverage: find the critical path, name the bottleneck (unbalanced shards, cold cache, loose path filter, serial needs-chain), fix it, and measure before and after. Never deletes tests or drops a gate. Use for \"CI is too slow\", \"speed up the checks\", \"why does the merge queue take so long\", re-sharding, caching, changed-paths tiering, or the ci-speed-hunter lane. Not for failures or flakes (ci-flake-hunting)."
 ---
 
 # CI Speed Hunting (authoritative latency-reduction method)
@@ -24,7 +24,7 @@ Project-agnostic; the adopting project defines these (the full set lives in `dri
 
 ## The one rule
 
-**Coverage is sacred. Speed never costs verification.** You make CI faster by doing the *same work faster* (caching, parallelism, right-sized runners, build-once) or by *skipping work that provably cannot affect the diff* (a correct changed-paths tier). You NEVER make it faster by checking less: no deleted test, no `test.skip`, no narrowed `--grep`, no shard with fewer specs, no gate pulled from the summary check's `needs:`, no loosened assertion, no `timeout-minutes` cut so low it kills a legitimately slow run. If a change saves time by checking less, it is out of bounds — that is regressing coverage, not speeding CI.
+**Coverage is sacred. Speed never costs verification.** You make CI faster by doing the *same work faster* (caching, parallelism, right-sized runners, build-once) or by *skipping work that provably cannot affect the diff* (a correct changed-paths tier). You never make it faster by checking less: no deleted test, no `test.skip`, no narrowed `--grep`, no shard with fewer specs, no gate pulled from the summary check's `needs:`, no loosened assertion, no `timeout-minutes` cut so low it kills a legitimately slow run. If a change saves time by checking less, it is out of bounds — that is regressing coverage, not speeding CI.
 
 ## Step 0 — Is this a SAFE speed win? (classify before you touch a workflow)
 
@@ -60,20 +60,18 @@ Don't guess where CI is slow. Pull per-job and per-step durations, reconstruct t
 gh run list --repo $REPO --workflow <ci-workflow> --status success --limit 20 \
   --json databaseId,headSha,createdAt,updatedAt \
   -q '.[] | "\(.databaseId)\t\(.headSha[0:9])\t\(.createdAt)\t\(.updatedAt)"'
-# per-job started/completed → duration (seconds), slowest first. (BSD/macOS date shown;
-# on GNU/Linux use: date -d "<ts>" +%s)
+# per-job duration in seconds, slowest first
 gh api "repos/$REPO/actions/runs/<runId>/jobs" --paginate \
-  -q '.jobs[] | "\(.name)\t\(.started_at)\t\(.completed_at)"' \
-  | awk -F'\t' '{ "date -j -f %Y-%m-%dT%H:%M:%SZ "$2" +%s" | getline s; \
-                  "date -j -f %Y-%m-%dT%H:%M:%SZ "$3" +%s" | getline e; \
-                  printf "%5d  %s\n", e-s, $1 }' | sort -rn | head -25
+  -q '.jobs[] | select(.started_at and .completed_at)
+      | "\((.completed_at|fromdateiso8601)-(.started_at|fromdateiso8601))\t\(.name)"' | sort -rn | head -25
 ```
 
 **(b) Per-step durations inside one slow job** (where the time goes within the long pole):
 
 ```bash
 gh api "repos/$REPO/actions/runs/<runId>/jobs" --paginate \
-  -q '.jobs[] | select(.name|test("<job-name>")) | .steps[] | "\(.name)\t\(.started_at)\t\(.completed_at)"'
+  -q '.jobs[] | select(.name|test("<job-name>")) | .steps[] | select(.started_at and .completed_at)
+      | "\((.completed_at|fromdateiso8601)-(.started_at|fromdateiso8601))\t\(.name)"' | sort -rn
 # eyeball: browser install? build? the test run itself? cache restore?
 ```
 
@@ -123,8 +121,8 @@ If you cannot produce the proof, the change is unsafe — pick a different lever
 ## Step 4 — FIX FORWARD (faster, never less)
 
 - Land the smallest change that removes the bottleneck: add the cache, re-balance the matrix, drop the spurious `needs:` edge, add the correct path filter, share the build artifact.
-- **Edit workflow YAML carefully** — a mis-indent or wrong key breaks every PR. Validate with `actionlint` if available; otherwise re-read the diff against the surrounding job. Delegate the mechanical edit to a workhorse sub-agent only after you've named the exact change — never the cheap tier for workflow YAML.
-- NEVER buy time by checking less (Step 0 OUT OF BOUNDS).
+- **Edit workflow YAML carefully** — a mis-indent or wrong key breaks every PR. Validate with `actionlint` if available; otherwise re-read the diff against the surrounding job. Name the exact change first, then make it yourself; never hand workflow YAML to the cheap tier.
+- Never buy time by checking less (out of bounds in Step 0).
 - Keep the change reviewable and single-purpose — one bottleneck per PR.
 
 ## Step 5 — VERIFY (prove faster AND unchanged coverage)
@@ -139,7 +137,7 @@ If either fails, you fixed the wrong thing — back to Step 2.
 ## Step 6 — SHIP + REPEAT
 
 - One PR per coherent speed change. Conventional commit, e.g. `ci: re-shard e2e 4→8 — <saving>` or `perf(ci): cache the build on PR — <saving>`.
-- Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project runs an auto-rebase automation, apply `do-not-rebase` only after observing a rebase-cancelled run (see `driving-prs-to-merge` / the issue control-field skill). Never `--admin`/`--no-verify`/force past the queue; respond to any `<bot-reviewer>` comments.
+- Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project has a review bot that posts after the PR opens, leave the PR unarmed: the `pr-comments` lane arms it after the review. If the project runs an auto-rebase automation, apply `do-not-rebase` only after observing a rebase-cancelled run (see `driving-prs-to-merge` / the issue control-field skill). Never `--admin`/`--no-verify`/force past the queue; respond to any `<bot-reviewer>` comments.
 - PR body: state the before→after wall-clock with measured numbers AND an explicit "coverage unchanged: same N specs / same gates" line so the reviewer can confirm the line wasn't crossed.
 - Then back to Step 1 with refreshed timing. The bottleneck set is never "done" — this is a CONTINUOUS lane.
 
@@ -176,7 +174,7 @@ A **correct path-filter tier** skips only provably-irrelevant runs: a docs-only 
 You run inside the caveman-mode `ci-speed-hunter` agent. CI timing logs are huge — the main context risk. Load the `caveman` skill and conserve aggressively:
 
 - **Never** dump a full `gh run view --log` into context. Pull only the structured `jobs` timing JSON and reduce it to the ranked duration list. Quote only the long-pole numbers.
-- Delegate timing dumps + step-duration parsing to a read-only cheap-tier sub-agent (`caveman:cavecrew-investigator`) and keep only its ranked conclusion.
+- When the timing data stays bulky after that and your session can start sub-agents, have a read-only cheap-tier one parse it and keep only the ranked list.
 - Status lines: terse fragments — `mined 12 runs; crit-path 50m; long-pole=build→shards 40m → drop tier-2 needs + re-shard 6→8 → speed PR #x (50m→38m, specs unchanged)`.
 
 Caveman compresses *prose only* — `gh`/`gh api` commands, YAML keys, cache-key expressions, job names, before/after numbers stay byte-exact. Commit messages + PR bodies: normal prose with the numbers, through the `humanizer` skill.
@@ -191,19 +189,15 @@ Before claiming a saving, satisfy ALL three:
 
 If any fails, it's not shippable. A re-shard that doesn't reduce max-shard time, a cache that never warms, a filter that never skips — all noise.
 
-## Lane boundary — you are singularly about wall-clock time, and you NEVER touch a red job
+## Lane boundary — the wall-clock time of green jobs
 
-Your lane is exactly one thing: **the wall-clock time of jobs that are already GREEN.** Nothing else.
+**Others own whether a job passes; you own how fast a passing job runs.** No red is yours, even one that is also slow, because a failure is not a latency problem. If you find one while mining timings, or someone hands you one "because CI is slow", log it, leave it, and point to its lane:
 
-**Others own whether a job passes; you own how fast a passing job runs.** No red is ever yours. Route it:
-
-- **A given open PR's failing check** (its gate is red, it has conflicts, it is a deterministic poison pill) → the **`pr-checks`** watcher lane.
-- **merge_group / queue failures and the ejections they cause, post-merge failures on `<integration-branch>`, the recurring flake, transient-infra reds** (mirror/CDN blip, expired token, rate limit, external-service cap) → **`ci-flake-hunting`**.
-
-> **Hard rule — never accept a red.** A failing job is not a latency problem, and it does not become yours because it is *also* slow. If you find a red while mining timings, log it, leave it, and hand it to the right lane above. If someone hands you a failure "because CI is slow", refuse it.
+- **A given open PR's failing check** (its gate is red, it fails its merge_group run, it was ejected from the queue, it has conflicts) → the **`pr-checks`** watcher lane.
+- **The flake behind repeated queue failures, post-merge failures on `<integration-branch>`, transient-infra reds** (mirror/CDN blip, expired token, rate limit, external-service cap) → **`ci-flake-hunting`**.
 
 Never edit a workflow in a way that changes a job's pass/fail — a too-tight timeout that kills legitimately slow runs, a cancel-concurrency that drops a required check, a path filter that skips a job the diff actually breaks. **If your speed change turns a job red, you caused a regression — revert immediately** (and do not hand the red you created to the flake hunter). The two lanes run in parallel safely only because neither crosses into the other's territory.
 
 ## Singleton lane
 
-There is **exactly one** `ci-speed-hunter` active at a time. Two collide on the CI workflow files, race on edits, and double-spend CI minutes re-timing the same jobs. If you are this lane and find another already running, defer to it. You routinely run *alongside* the flake hunter and the PR watcher lanes (`pr-checks`, `pr-comments`, `pr-cleanup`) — that is expected; just `git fetch origin <integration-branch> && git merge` before every push and keep your diff strictly the speed change.
+There is **exactly one** `ci-speed-hunter` active at a time. Two collide on the CI workflow files, race on edits, and double-spend CI minutes re-timing the same jobs. If you are this lane and find another already running, defer to it. You routinely run *alongside* the flake hunter and the PR watcher lanes (`pr-checks`, `pr-comments`, `pr-cleanup`) — that is expected; just `git fetch origin <integration-branch> && git merge origin/<integration-branch> --no-edit` before every push and keep your diff strictly the speed change.

@@ -1,6 +1,6 @@
 ---
 name: grooming-issues
-description: "Interactively groom an issue that is not yet ready for development — engage the engineering/project lead with questions to assert the intent, scope, and direction of the ask until ≥90% certain the written story reflects what they want, then fill the issue body to the six-section groomed anatomy. Captures the WHAT and WHY (product/spec intent), upstream of the technical-recon skill which decides the HOW and the LoE. Hard rule: never modify acceptance criteria that have already been written unless the operator explicitly asks — existing AC is an approved contract. Use whenever a lead hands you one or more raw, vague, or half-written issues to 'groom', 'flesh out', 'clarify', 'tighten the story', or 'get ready for tech review' before any technical recon or dispatch; asks via an interactive question tool when one is available, otherwise via emoji-answerable issue comments, and resumes on rerun once the lead answers."
+description: "Groom an issue that is not ready for development: ask the lead about intent, scope and direction until you are at least 90% certain, then fill the body in the six-section format. Settles the what and why, before technical-recon decides the how. Never changes existing acceptance criteria unless asked. Use when a lead hands you raw, vague or half-written issues to \"groom\", \"flesh out\", \"clarify\", \"tighten the story\" or \"get ready for tech review\", or has answered your questions."
 ---
 
 # Grooming Issues: capture the intent before anyone sizes or builds it
@@ -25,12 +25,12 @@ Grooming reuses the issue-filing skill's body anatomy and the technical-recon sk
 
 ## The one hard rule: do not touch existing acceptance criteria
 
-If the issue already has acceptance criteria written, **leave them exactly as they are** — verbatim — unless the operator explicitly tells you to change them in this run. Existing AC is a contract that stakeholders may have negotiated and approved; an agent silently rewriting, tightening, or "improving" it changes the scope of work without anyone agreeing to the change. This has shipped the wrong thing in practice.
+If the issue already has acceptance criteria written, **leave them exactly as they are** — verbatim — unless the operator explicitly tells you to change them in this run. Existing AC is a contract that stakeholders may have negotiated and approved; an agent silently rewriting, tightening, or "improving" it changes the scope of work without anyone agreeing to the change.
 
 So:
 
 - **AC already present** → preserve it byte-for-byte. If grooming surfaces that the AC looks wrong, incomplete, or contradicts the lead's stated intent, do **not** edit it — raise it as a question (`**Decision needed: the current AC says X but you described Y — keep / replace / add?**`) and let the lead decide. Only act on AC when the operator's answer authorizes it.
-- **No AC yet** → you may draft acceptance criteria as part of grooming, but each item must be independently testable (issue-filing skill), and present the drafted AC for the lead's confirmation rather than treating it as settled.
+- **No AC yet** → you may draft acceptance criteria as part of grooming, but each item must be independently testable (issue-filing skill), and present the drafted AC for the lead's confirmation rather than treating it as settled. If a spec in the writing-specs format covers the work, cite its scenario IDs instead of restating them. If the lead's answer settles an `assumed` scenario or contradicts a `settled` one, say so in the issue: the spec has to change too, in its own pull request.
 - **Operator says "rewrite the AC"** (or similar explicit instruction this run) → then, and only then, edit it; record `ac=operator-edited` in the contract and note what changed in a comment.
 
 Everything else in the body — title, symptom/context, desired behaviour, out-of-scope, open-questions-now-resolved, traceability hint — grooming may write and improve freely toward the issue-filing anatomy.
@@ -85,6 +85,8 @@ Validate against what was actually written (`gh issue view <N>` / `getJiraIssue`
 
 ## Token discipline: caveman working, humanizer for the story
 
-Grooming runs in the same high-volume loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for working output (reasoning, the batch summary, status), keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, the `GROOM` contract line, and any existing acceptance-criteria text — which is byte-exact by rule anyway).
+Grooming runs in the same high-volume loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for working output (reasoning, coordination, status), keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, the `GROOM` contract line, and any existing acceptance-criteria text — which is byte-exact by rule anyway).
 
-But the body you write into the issue is the story a human reads and an implementer builds from — its prose (symptom/context, desired behaviour) is not caveman. Draft it naturally and run it through the `humanizer` skill before saving, so the groomed issue reads human-written. Leave existing AC, any `file:line` refs, and the contract line exactly as captured.
+Write the batch summary for the lead in plain, short sentences.
+
+The body you write into the issue is the story a human reads and an implementer builds from — its prose (symptom/context, desired behaviour) is not caveman. Draft it naturally and run it through the `humanizer` skill before saving, so the groomed issue reads human-written. Leave existing AC, any `file:line` refs, and the contract line exactly as captured.

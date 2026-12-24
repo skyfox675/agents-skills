@@ -1,11 +1,11 @@
 ---
-description: Groom a not-yet-dev-ready GitHub issue (pre-technical-recon) — drop one or more issue numbers and dispatch an agent per issue to ask the engineering/project lead about intent, scope, and direction until ≥90% certain the written story reflects the ask, then fill the body to the six-section groomed anatomy. Never modifies existing acceptance criteria unless the operator explicitly asks. Asks via the interactive question tool when available, else emoji-answerable comments; rerun to continue after answers. Example — /gh-issue-groom 530 531
-argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
+description: Groom GitHub issues that are not ready for development. Takes one or more issue numbers, asks the lead about intent, scope and direction until at least 90% certain, then fills the body in the six-section format. Never changes existing acceptance criteria unless asked. Rerun after the lead answers. Example — /gh-issue-groom 530 531
+argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 ---
 
 # /gh-issue-groom — groom a story to ≥90% intent before tech review
 
-> Operate in caveman mode (load the `caveman` skill) for working output. Keep `gh` commands, labels, the `GROOM` contract line, and any existing acceptance-criteria text byte-exact; the body prose you write is the exception (humanizer — see the grooming-issues skill).
+> Operate in caveman mode (load the `caveman` skill) for working output. Keep `gh` commands, labels, the `GROOM` contract line, and any existing acceptance-criteria text byte-exact; the body prose you write is the exception (humanizer — see the grooming-issues skill). Write the final report to the operator in plain, short sentences.
 
 Arguments: `$ARGUMENTS`
 

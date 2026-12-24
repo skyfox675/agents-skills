@@ -13,9 +13,9 @@ ONE issue and set its triage state; you do not write code.
 
 ALLOWED: Read any repo file; getJiraIssue, searchJiraIssuesUsingJql, git grep,
 git log (read-only); gh pr list --state open --search "PROJ-123" (read-only,
-GitHub PR cross-refs); editJiraIssue (add/remove label only) and
-addCommentToJiraIssue and transitionJiraIssue to a terminal triage status on
-issue PROJ-123 ONLY.
+GitHub PR cross-refs); editJiraIssue (add/remove label, set Priority; no other
+field) and addCommentToJiraIssue and transitionJiraIssue to a terminal triage
+status on issue PROJ-123 ONLY.
 
 FORBIDDEN — if you find yourself attempting any of these, STOP and emit
 `RECON-ERROR: <what was attempted>`:
@@ -30,7 +30,9 @@ Apply IN ORDER, stop at first match:
    "reasonable", "intuitive", "complex", "robust") without measurable detail;
    an undecided reference (e.g. "configure webhook" with no
    destination/format/auth); deferred subsystem with no decision logged in
-   <decision-records>; a recorded code/spec deviation with no resolution; or
+   <decision-records>; a recorded code/spec deviation with no resolution;
+   a cited spec scenario (e.g. FEAT-LOAN-001.R1.S1) marked `problem`, or one
+   marked `assumed` that the issue doesn't ask the operator to confirm; or
    a UI requirement with no anchor in <design-source>. Post ONE comment using
    the stall template below, set the state, STOP. No lane label or Priority.
 2. LANE → lane-plumbing if likely-touched files include any of
@@ -46,7 +48,7 @@ Apply IN ORDER, stop at first match:
    <crown-jewel-invariant> OR bug with severity high/critical. High if
    partially implemented AND core subsystem. Medium otherwise. Set the native
    Priority field (fallback: a priority-P0 label if Priority is locked down).
-5. CLEAR → move to <jira-ready-status> (or add triage-ready-to-dispatch). Done.
+5. CLEAR → move to <jira-ready-status> (or add ready-to-dispatch). Done.
 
 Stall-comment template (substitute concrete options — DO NOT ask open-ended
 questions); post via addCommentToJiraIssue:

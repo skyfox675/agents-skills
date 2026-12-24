@@ -1,6 +1,6 @@
 ---
 name: jira-issue-fields
-description: "Defines and operates the field- and label-based control plane for multi-agent Jira orchestration — issue type (bug/story/task selection), the native Priority field (P0→Highest … P3→Lowest), agent-model-* labels (per-issue model override), agent-effort-* labels (effort directive carried in the dispatch prompt, not an API param), agent-claimed (active lock marker), do-not-dispatch (operator hold), do-not-rebase (auto-rebase opt-out, lives on the GitHub PR not the Jira issue), and ready-to-dispatch (advisory grooming signal). Use whenever you are selecting an issue to dispatch, resolving which model or effort tier a sub-agent should run at, deciding whether an issue may be claimed at all, applying or honoring an operator hold, breaking an auto-rebase starvation loop on a PR, or setting up these fields/labels in a new Jira project — even if the user never says \"labels\"; every dispatch or claim decision must consult this taxonomy first."
+description: "The fields and labels that control multi-agent work in Jira: issue type, Priority, agent-model-*, agent-effort-*, agent-claimed, do-not-dispatch, do-not-rebase (on the PR) and ready-to-dispatch. Read before any dispatch or claim decision in Jira. Use to select an issue, resolve a sub-agent's model or effort, check if an issue may be claimed, apply or honor a hold, stop an auto-rebase loop, or set these up in a project. For GitHub, use gh-issue-labels."
 ---
 
 # Agent Control Fields (Jira)
@@ -15,7 +15,8 @@ who consumes it, and the resolution rules when signals conflict.
 All Jira reads and writes go through the **Atlassian MCP server** (the official
 Atlassian Remote MCP). Operations are referenced below by their canonical logical
 names (`getJiraIssue`, `editJiraIssue`, `searchJiraIssuesUsingJql`, etc.); the exact
-tool names depend on the connected server. Adopters without the Atlassian MCP can
+tool names depend on the connected server. If one is missing, look it up in
+[`references/jira-setup.md`](references/jira-setup.md): Atlassian renamed several. Adopters without the Atlassian MCP can
 substitute the Jira REST v3 API or a Jira CLI for the same operations — the protocol
 is identical, only the call surface changes. (Stated once here; assumed everywhere
 below.)
@@ -41,16 +42,16 @@ placeholder everywhere below.
 | `<jira-site>` / cloudId | The Jira site/cloud the MCP is connected to | resolve dynamically |
 | `<jira-done-status>` | Workflow status that closes an issue | `Done` |
 | `<jira-inprogress-status>` | In-flight status set when work starts | `In Progress` |
-| `<jira-ready-status>` | Status (or label fallback) marking a groomed, dispatchable issue | `Ready` / `triage-ready-to-dispatch` |
+| `<jira-ready-status>` | Status (or label fallback) marking a groomed, dispatchable issue | `Ready` / `ready-to-dispatch` |
 | `<integration-branch>` | Branch PRs target (affects close-on-merge, see jira-issue-locking) | `dev` |
 | `<auto-rebase-automation>` | Whatever workflow/bot rebases open PRs onto `<integration-branch>` | a scheduled auto-rebase workflow |
 | `<operator-logins>` | Operators running orchestrators concurrently — assignees set by accountId, resolved via `lookupJiraAccountId`; current user via `atlassianUserInfo` | resolve dynamically |
 | `<lock-comment-format>` | Parseable lock-comment marker paired with `agent-claimed` — full spec in jira-issue-locking | a `claude-lock: ...` line in a comment |
 
-There is **no bootstrap script** to create these — see "No `scripts/` directory" and
-"Jira setup" below. The label *names* (`agent-model-*`, `agent-effort-*`,
-`agent-claimed`, `do-not-dispatch`, `do-not-rebase`, `ready-to-dispatch`) are portable
-as-is; only the model identifiers inside `agent-model-*` are project-specific.
+Nothing here needs a bootstrap script; see "Jira setup" below. The label *names*
+(`agent-model-*`, `agent-effort-*`, `agent-claimed`, `do-not-dispatch`, `do-not-rebase`,
+`ready-to-dispatch`) are portable as-is; only the model identifiers inside
+`agent-model-*` are project-specific.
 
 **Label-name matching is case-sensitive.** Whatever casing you adopt for a label is
 the only casing your JQL and your post-read checks may assume — e.g. a filter on
@@ -66,7 +67,7 @@ is case-sensitive even where the JQL engine is lenient.
 | **Priority** field (`Highest`/`High`/`Medium`/`Low`/`Lowest`) | Issue | Operator / triage | Orchestrator, at issue selection | Native Jira Priority. `P0→Highest`, `P1→High`, `P2→Medium`, `P3→Low` (`Lowest` reserved). Fallback `priority-P0` label only if the Priority field is locked down |
 | `agent-model-<workhorse-model>` | Issue | Operator | Orchestrator, at dispatch | Pin this issue to the workhorse model (defends against future default changes) |
 | `agent-model-<premium-model>` (one label per premium model) | Issue | Operator only | Orchestrator, at dispatch | Authorize AND force the premium model — counts as the operator's explicit instruction |
-| `agent-effort-low\|medium\|high\|max` | Issue | Operator | Orchestrator, at dispatch | Effort level; translated into a prose directive inside the dispatch prompt (no API param exists) |
+| `agent-effort-low\|medium\|high\|xhigh\|max` | Issue | Operator | Orchestrator, at dispatch | Effort level; passed as `effort` on the `Agent` call, or as a prose directive where the tool has no such setting |
 | `agent-claimed` | Issue | Orchestrator | Every orchestrator/operator | Active lock: this issue is being worked. Always paired with assignee + parseable lock comment (jira-issue-locking skill) |
 | `do-not-dispatch` | Issue | Operator only | Every orchestrator | Hard hold: never claim, never dispatch, never recon-into-implementation. Operator removes it when the hold lifts |
 | `do-not-rebase` | **GitHub PR** (not the Jira issue) | Orchestrator or operator | `<auto-rebase-automation>` | Skip auto-rebase for this PR to stop CI-cancellation starvation. Jira has no PR object; this label stays on the GitHub PR side |
@@ -77,9 +78,10 @@ How each maps onto the dispatch mechanics:
 - `agent-model-*` maps **directly** to the `model` parameter on the `Agent`/`Task`
   tool call (`agent-model-opus` → `model: "opus"`). The hyphen replaces the GitHub
   `:` because Jira labels cannot contain `:` reliably and never contain spaces.
-- `agent-effort-*` has **no** corresponding API parameter. If you do not translate it
-  into prose inside the dispatch prompt, the operator's effort instruction is silently
-  dropped. See "Effort labels" below for the verbatim directives.
+- `agent-effort-*` maps to the `effort` parameter on the same call
+  (`agent-effort-high` → `effort: "high"`). Where the tool has no effort setting, put
+  the directive from "Effort labels" below in the dispatch prompt, or the operator's
+  instruction is silently dropped.
 
 ## Reading fields/labels — and verifying writes
 
@@ -90,13 +92,10 @@ getJiraIssue(issueKey="PROJ-123", fields=["labels","priority","issuetype","assig
 ```
 
 When *writing* fields or labels via `editJiraIssue`, do not trust a bare success
-acknowledgement. A field can be rejected silently — a Priority value that is not in
-the project's allowed set, a label normalized to a different casing, or a screen that
-omits the field so the update is dropped server-side. Observed in practice on the
-GitHub side: an edit reported success, printed a deprecation warning, and persisted
-**nothing** — the whole mutation rolled back, leaving a required check red and
-auto-merge silently disabled on a PR. The Jira analogue is just as quiet. After any
-mutation that matters (a claim, a hold, a priority change), verify by reading it back:
+acknowledgement. A field can be rejected silently — a Priority value that is not in the
+project's allowed set, a label normalized to a different casing, or a screen that omits
+the field so the update is dropped server-side. After any mutation that matters (a
+claim, a hold, a priority change), verify by reading it back:
 
 ```
 getJiraIssue(issueKey="PROJ-123", fields=["labels","priority","assignee"])
@@ -132,7 +131,7 @@ orchestration sessions; the chat instruction handles the one-off exception.
 
 Premium models are operator-gated: never dispatch on one from your own initiative,
 and never infer one from your own "this is complex" read of the issue. The reason is
-cost discipline learned from real incidents — self-judged escalation inflates spend,
+cost discipline: self-judged escalation inflates spend,
 and the operator is the only party with the budget context to decide per dispatch.
 
 That gate creates an apparent tension with labels, resolved like this: **setting
@@ -148,39 +147,42 @@ anti-patterns:
 
 ### Why the workhorse is the floor for code, and why the cheap tier has no label
 
-Evidence observed in practice (a PR-review thread): three consecutive
-cheap-model rounds shipped non-passing "fixes" — incomplete fixes, mis-scoped edits,
-ignored brief constraints — before a single workhorse-model agent diagnosed the root
-cause. The token savings were smaller than the rework cost. Hence: the workhorse
+Code fixes from a cheap model tend to come back incomplete, mis-scoped, or ignoring
+part of the brief, and the rework costs more than the tokens saved. So the workhorse
 model is the default for **all** code-writing dispatches (implement, refactor, fix,
 write/repair tests, edit configs, modify workflows), and the cheap tier is reserved
 for tasks where a wrong answer is obvious at a glance.
 
 There is deliberately **no `agent-model-<cheap-model>` label.** The label family is
 one-directional: it exists to grant or pin spending authority (pin the workhorse,
-authorize a premium tier), not to let anyone force a code-writing task onto a model
-proven to ship subtle bugs. A cheap-tier label on an issue would be an invitation to
-repeat exactly the rework failure mode that set the policy. The cheap model remains a
-*tool-task* choice the orchestrator makes for mechanical sub-steps, never an
-escalation/de-escalation knob on issues.
+authorize a premium tier), not to let anyone force a code-writing task onto a model that
+tends to ship subtle bugs. A cheap-tier label on an issue would invite exactly that
+rework. The cheap model remains a *tool-task* choice the orchestrator makes for
+mechanical sub-steps, never an escalation/de-escalation knob on issues.
 
-For maximum token savings, `<cheap-model>` is each platform's **cheapest native model** — Haiku 4.5 on Claude Code, Raptor Mini / GPT-mini on Copilot, the free Auto tier on Cursor (see `MODEL-DEFAULTS.md`) — and mechanical sub-steps run as a **cheap-tier subagent** that returns a distilled, caveman answer rather than spending the orchestrator's context (see the dispatching-subagents skill).
+For maximum token savings, `<cheap-model>` is each platform's **cheapest native model** (`haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see `references/model-defaults.md` in the `dispatching-subagents` skill), and a mechanical sub-step with bulky output runs as a **cheap-tier subagent** that returns a distilled, caveman answer (see the dispatching-subagents skill). The orchestrator runs one-line commands itself.
 
-## Effort labels: prose transport
+## Effort labels
 
-`agent-effort-*` is consumed by writing an effort directive into the dispatch prompt
-(the dispatching-subagents skill owns the full prompt template). There is no API
-parameter, so the translation step is load-bearing:
+On Claude Code, pass the label's level as `effort` on the `Agent` call. The label is
+the operator asking for that level, and it overrides the level in the agent's own file.
+With no label and no chat instruction, leave `effort` out, so the agent's own level
+applies. A forked sub-agent ignores `effort` and runs at the session's own level, so
+give a pinned issue to a fresh agent, not a fork.
+
+Where the tool that starts the agent has no effort setting, carry the level in the
+prompt instead (the dispatching-subagents skill owns the full prompt template):
 
 | Label | Directive to include in the dispatch prompt |
 | --- | --- |
 | `agent-effort-max` | "Work at maximum effort: be exhaustive, verify every acceptance criterion, do not take shortcuts." |
+| `agent-effort-xhigh` | "Work very carefully: verify each acceptance criterion and its edge cases." |
 | `agent-effort-high` | "Work carefully and multi-step: verify each acceptance criterion before moving on." |
 | `agent-effort-medium` | Normal multi-step work — no special directive needed beyond the standard brief. |
 | `agent-effort-low` | "This is a quick, mechanical change — keep it minimal." |
 
 Effort resolution follows the same precedence as model: chat instruction > label >
-default (normal, no special directive). An explicit chat instruction like "max
+default (the agent's own level, no directive). An explicit chat instruction like "max
 effort" overrides an `agent-effort-low` label for that dispatch.
 
 ## Access-gated model fallback: release the claim, leave the label
@@ -219,21 +221,26 @@ between dispatch and lock is exactly when concurrent orchestrators double-claim.
 recon-into-implementation an issue carrying it, regardless of priority, staleness,
 or how confident you are about the fix. Only the operator removes it.
 
-Why it must be a label and not a comment: observed in practice, four explicit "do not
-implement" comments on an issue failed to stop a sibling orchestrator from shipping a
-PR — which broke the deploy for roughly two hours on a missing cross-account
-prerequisite the operator had been holding for. Comments are prose that a busy
-orchestrator skims past; a label is machine-readable in the pre-dispatch JQL filter
-and cannot be missed by a correctly written query. Your issue-selection JQL must
-exclude both `agent-claimed` and `do-not-dispatch`, and require an empty assignee:
+Why it must be a label and not a comment: comments are prose that a busy orchestrator
+skims past, so "do not implement" in a comment does not stop a sibling orchestrator from
+shipping the PR; a label is machine-readable in the pre-dispatch JQL filter and cannot
+be missed by a correctly written query. Your issue-selection JQL must exclude both
+`agent-claimed` and `do-not-dispatch`, skip issues that wait on an answer or a
+dependency, and require an empty assignee:
 
 ```
 project = <jira-project-key>
   AND statusCategory != Done
-  AND labels NOT IN (agent-claimed, do-not-dispatch)
+  AND status NOT IN ("<jira-needs-input-status>", "<jira-blocked-status>")
+  AND (labels is EMPTY OR labels NOT IN (agent-claimed, do-not-dispatch, needs-spec-input, blocked))
   AND assignee is EMPTY
   ORDER BY priority DESC
 ```
+
+`labels NOT IN (…)` alone skips every issue without labels, so keep the `is EMPTY` half.
+The jira-issue-filing skill binds the two waiting statuses. If the project uses labels
+instead, drop the `status` line: JQL rejects an unknown status. With the `priority-P0`
+label fallback, run the query once per priority label, P0 first.
 
 If you discover an issue was dispatched in error against a hold: stop the agent,
 revert anything pushed, and re-state the hold in a comment defensively (label stays).
@@ -249,8 +256,7 @@ GitHub side where `<auto-rebase-automation>` runs.)
 If the project runs `<auto-rebase-automation>` that rebases open PRs whenever
 `<integration-branch>` moves, a starvation pattern emerges: sibling PRs merging every
 few minutes + a CI suite that takes longer than the merge cadence = every CI run
-cancelled by a new base SHA before it finishes. One PR was observed accumulating 5
-consecutive cancelled runs in ~50 minutes. `do-not-rebase` opts a PR out of the
+cancelled by a new base SHA before it finishes. `do-not-rebase` opts a PR out of the
 automation so one run can complete.
 
 This label is **opt-in and reactive — never auto-applied.** Most projects don't run an auto-rebase automation at all; if yours doesn't, the label is unused and you never touch it.
@@ -258,9 +264,7 @@ This label is **opt-in and reactive — never auto-applied.** Most projects don'
 Operational rules (only when `<auto-rebase-automation>` actually exists):
 
 - **Apply it only after you observe the starvation** — a CI run cancelled by a new base SHA from a rebase. Do **not** set it proactively at PR-open or as a default; a label sitting on every slow PR causes more manual-merge rescues than it prevents.
-- Apply it on the PR and verify it stuck (the same silent-rollback hazard applies to
-  PR-side label edits — this exact label was the context in which that verify-after-write
-  workaround was established).
+- Apply it on the PR and verify it stuck (`gh pr edit` can exit 0 and persist nothing).
 - **Counter-risk:** a PR left opted-out for hours drifts from its base and ends up
   needing a manual merge rescue. Remove the label (or manually update the branch)
   once the PR is near the front of the queue. Queue mechanics are in the
@@ -270,12 +274,11 @@ Operational rules (only when `<auto-rebase-automation>` actually exists):
 
 A grooming or triage pass may mark an issue as well-specified and unblocked — either
 by transitioning it to `<jira-ready-status>` or, where the workflow can't be
-customized, by applying a `ready-to-dispatch` / `triage-ready-to-dispatch` label (the
+customized, by applying a `ready-to-dispatch` label (the
 jira-issue-filing skill covers what "groomed" means; be explicit about which mechanism your
 project uses). The orchestrator may use it to *rank* candidates. It must never be used
 to *authorize* a claim, because the signal lies: it persists after another operator
-claims the issue. Observed in practice, stale ready signals caused four double-locked
-issues in one session.
+claims the issue, so a claim that trusts it double-locks the issue.
 
 The only authoritative claim gate is the assignee field. Immediately before locking —
 not at selection time, immediately before — re-verify it is empty:
@@ -289,53 +292,18 @@ Equivalently, a JQL `key = PROJ-123 AND assignee is EMPTY` returning the issue
 confirms it. If the assignee is non-empty, someone else owns it; move on. See the
 jira-issue-locking skill for the full pre-lock checklist.
 
-## No `scripts/` directory
-
-This skill ships **no `scripts/` directory and no bootstrap step**, and that is a
-deliberate difference from its GitHub sibling (gh-issue-labels, which bundles a
-`scripts/bootstrap-labels.sh` because GitHub labels must be created — with color and
-description — before they can be applied). Jira is different in two ways:
-
-- **Labels are created on first use.** Applying `agent-model-opus` or
-  `agent-effort-high` via `editJiraIssue` brings the label into existence
-  automatically; there is nothing to pre-create. The label family is therefore
-  self-bootstrapping.
-- **Issue type and Priority are native fields**, configured in the Jira project, not
-  objects this skill creates. You select among existing values, you do not provision
-  them.
-
-So there is no script to run and nothing to re-run with `--force`. Adopting a project
-is purely a matter of recording the bindings and confirming the native fields exist
-(next section).
-
 ## Jira setup
 
-No labels need pre-creation. Before the first dispatch round, confirm only that the
-**native fields** the taxonomy leans on already exist in the project:
-
-- **Priority field values** — ensure `Highest`/`High`/`Medium`/`Low`/`Lowest` exist
-  and are on the issue edit screen, so the `P0→Highest … P3→Low` mapping resolves. If
-  the Priority field is locked down or absent, fall back to a `priority-P0` style
-  label and say so in CLAUDE.md.
-- **Workflow statuses** — ensure `<jira-done-status>`, `<jira-inprogress-status>`, and
-  `<jira-ready-status>` (if you use a status rather than the `ready-to-dispatch`
-  label) exist as reachable transitions. Where the workflow can't be customized, use
-  the label fallbacks and be explicit about it.
-- **Issue types** — confirm `Bug` / `Story` / `Task` (or your project's equivalents)
-  exist; discover the exact set via `getJiraProjectIssueTypesMetadata`.
-
-The `agent-model-*`, `agent-effort-*`, `agent-claimed`, `do-not-dispatch`, and
-`ready-to-dispatch` labels require nothing here — they appear the first time
-`editJiraIssue` writes them.
-
-After setup, record the bindings table (top of this skill) in the project's CLAUDE.md
-so every orchestrator session resolves the same values.
+The labels need no setup: Jira creates a label the first time `editJiraIssue` applies
+it. Before the first dispatch round in a project, read
+[`references/jira-setup.md`](references/jira-setup.md) once to confirm that the
+Priority values, workflow statuses and issue types exist, or to pick the label
+fallbacks.
 
 ## Policy facts are runtime state, not constants
 
 Model defaults, the slot cap, and queue ceremonies change repeatedly as the operator
-tunes them (the cheap-model default was fully inverted once; the slot cap changed
-eight times in one project's history). Treat the *mechanism* in this skill — the field
+tunes them. Treat the *mechanism* in this skill — the field
 and label families, precedence order, and consumption rules — as stable, but treat the
 specific tier assignments and defaults as operator policy the project's CLAUDE.md may
 override. When this skill and the adopting project's CLAUDE.md disagree on a binding
@@ -343,8 +311,8 @@ value, the project's CLAUDE.md wins.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
+Work in **caveman mode** (load the `caveman` skill): reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the reports agents return to each other.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses prose only. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` and Atlassian MCP commands, label and field names and values, `file:line` references, code blocks, and acceptance-criteria checklists.
 
-Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
+Write the final report to the operator in plain, short sentences. Write issue and ticket bodies and PR descriptions through the `humanizer` skill, not in caveman.

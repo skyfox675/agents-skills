@@ -1,6 +1,6 @@
 ---
 name: technical-recon
-description: "Technical recon of an already-groomed, stakeholder-accepted issue that the dev team has not yet vetted or sized — dispatch a read-only sub-agent (one per issue, in parallel for a batch) to trace the ask into the codebase, produce a verified implementation approach, assert a level-of-effort (LoE) estimate with confidence, surface risks/unknowns/dependencies, recommend a split when the work is too big for one PR, and pin the eventual dispatch model/effort/lane — then post the findings to the issue and move it to a dev-vetted state. Use whenever an engineering or project lead hands you one or more issue numbers/keys to 'recon', 'scope', 'size', 'estimate', 'tech-review', or 'assess implementation' before any code is written; also use when deciding whether a groomed issue is actually ready for a dev dispatch. This is the deeper dev-side pass, distinct from the cheap intake-triage recon in the issue-filing skill."
+description: "Size and plan a groomed issue before any code is written. One read-only agent per issue traces the ask into the code, then posts a verified approach, a level-of-effort estimate with confidence, risks, split advice, and the model, effort and lane to dispatch with. Use when a lead gives you issue numbers or keys to \"recon\", \"scope\", \"size\", \"estimate\" or \"tech-review\", or asks if a groomed issue is ready for dev. Not the quick intake triage in the issue-filing skills."
 ---
 
 # Technical Recon: scope, size, and de-risk a groomed issue before dispatch
@@ -18,7 +18,7 @@ Define these in the adopting project's CLAUDE.md; the body refers to them by pla
 | Binding | Meaning | Example |
 |---|---|---|
 | `<loe-scale>` | The LoE vocabulary the team estimates in | T-shirt `XS\|S\|M\|L\|XL` (below) |
-| `<recon-model>` | Model tier for recon — a capable one, never the cheap tier | `sonnet` (escalate to `opus` for deep/cross-cutting asks) |
+| `<recon-model>` | Model tier for recon — a capable one, never the cheap tier | `sonnet` (`opus` when the operator asks for it) |
 | `<vetted-state>` | The label/status meaning "dev-vetted, ready to dispatch" | `ready-to-dispatch` |
 | `<needs-input-state>` | "a technical decision must be made before build" | `needs-spec-input` |
 | `<blocked-state>` | "a dependency must land first" | `blocked` |
@@ -37,7 +37,7 @@ Allowed:
 - Read the issue and its comments (`gh issue view` / `getJiraIssue`) — including its own prior recon questions and the lead's answers, on a rerun.
 - Use the interactive ask-question tool, if the run provides one, to clarify direction with the lead (see the next section).
 - Post the findings as ONE comment; when asking, post one emoji-answerable comment per open question (see below). On a rerun, read the reactions on your prior question comments.
-- Set the LoE field and the verdict label/status on that issue (per the control-field skill).
+- Set the LoE field, the lane label and the verdict label/status on that issue (per the control-field skill).
 
 Forbidden — on attempting any, stop and emit `TECH-RECON-ERROR: <what was attempted>`:
 
@@ -82,13 +82,13 @@ Two channels, in priority order:
 
 The deliverable is a single comment, written so the lead can accept the estimate and an implementer can later build from it without re-deriving the design. Sections:
 
-1. **Implementation approach** — the concrete plan in prose: which modules/functions change, the sequence, the pattern to follow (cite a prior PR/module if one sets precedent). Enough that the eventual dispatch brief can point at it.
+1. **Implementation approach** — the concrete plan in prose: which modules/functions change, the sequence, the pattern to follow (cite a prior PR/module if one sets precedent). Enough that the eventual dispatch brief can point at it. If the issue cites spec scenarios (such as `FEAT-LOAN-001.R1.S1`), say which part of the plan covers each one.
 2. **Affected code — verified `file:line`** — the touch-points, each verified by reading it (stale pointers are worse than none), same format as the issue-filing skill's evidence section. Mark "new file" where the change is additive.
 3. **Level of effort** — one `<loe-scale>` size **plus a one-line justification** (what makes it that size), and a **confidence** (low/med/high). Low confidence is a finding, not a failure — it usually means a risk or unknown below.
-4. **Risks, unknowns, open questions** — what could blow the estimate: hidden coupling, missing test coverage, perf/security/data-isolation concerns, ambiguous spec corners. Phrase decisions needed from a human as explicit `**Decision needed: …**` lines.
+4. **Risks, unknowns, open questions** — what could blow the estimate: hidden coupling, missing test coverage, perf/security/data-isolation concerns, ambiguous spec corners, cited scenarios still marked `assumed` or `problem`. Phrase decisions needed from a human as explicit `**Decision needed: …**` lines.
 5. **Dependencies** — other issues/PRs/infra that must land first (`Depends on <ref>`); if any is open, the verdict is `<blocked-state>`.
 6. **Split recommendation** — if **XL**, or if the work spans the plumbing lane and leaf work, propose the child issues (one theme each) with a one-line scope per child, so the lead can fan them out. Recon proposes; the lead/filing step creates them.
-7. **Dispatch recommendation** — the suggested `model:<tier>` / `effort:<level>` and lane for the eventual implementation dispatch (see the control-field skill). A premium model is a *recommendation* here; the operator still gates the actual spend at dispatch (premium labels are operator-set).
+7. **Dispatch recommendation** — the suggested `model:<tier>` / `effort:<level>` and lane for the eventual implementation dispatch (see the control-field skill). Model and effort are *recommendations* here, in the comment and the contract line. Don't set the `agent-model` or `agent-effort` labels: a dispatcher reads those as the operator's order. Do set the lane label.
 
 Write sections 1, 4, and 6 as natural prose a human reviews — run them through the humanizer skill (see Token discipline). Keep `file:line`, the size token, and the contract line exact.
 
@@ -98,7 +98,7 @@ Recon ends by moving the issue to exactly one state via the control-field skill:
 
 | Verdict | When | State set |
 |---|---|---|
-| **vetted** | Approach is clear, sized, no open decision, no open dependency | `<vetted-state>` + `<loe-field>` + the dispatch-recommendation labels |
+| **vetted** | Approach is clear, sized, no open decision, no open dependency | `<vetted-state>` + `<loe-field>` + the lane label |
 | **needs-spec-input** | A technical decision needs a human (architecture, product, security) before build, OR direction questions are pending the lead's answers (you were below the 90% bar) | `<needs-input-state>` + the questions / `**Decision needed**` comment; NOT `<vetted-state>`. The lead answers in the issue and reruns to continue. |
 | **blocked** | A dependency issue/PR/infra must land first | `<blocked-state>` + the dependency named in the comment |
 
@@ -120,7 +120,7 @@ Validate the line against what was actually set (`gh issue view <N> --json label
 
 ## Batch fan-out
 
-A lead typically drops several issues at once. Dispatch **one recon agent per issue, in parallel, in a single message** (per the dispatching-subagents skill) — the per-issue sandbox keeps them non-interfering. Run recon on `<recon-model>`, escalating to `opus` for deep or cross-cutting asks. After they return, verify each contract line against the issue, then report one summary table to the lead: id, LoE, confidence, verdict, suggested model/effort, and any splits proposed. Surface the XLs and the blocked/needs-input ones first — those are the lead's decisions to make.
+A lead typically drops several issues at once. Dispatch **one recon agent per issue, in parallel, in a single message** (per the dispatching-subagents skill) — the per-issue sandbox keeps them non-interfering. Run recon on `<recon-model>`, and on `opus` only when the operator asks for it. After they return, verify each contract line against the issue, then report one summary table to the lead: id, LoE, confidence, verdict, suggested model/effort, and any splits proposed. Surface the XLs and the blocked/needs-input ones first — those are the lead's decisions to make.
 
 ## Anti-patterns
 
@@ -134,6 +134,8 @@ A lead typically drops several issues at once. Dispatch **one recon agent per is
 
 ## Token discipline: caveman working, humanizer for the findings
 
-Recon runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for your working output (reasoning, the batch summary table, status) to conserve tokens, keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, `file:line` refs, the `TECH-RECON` contract line, code blocks).
+Recon runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for your working output (reasoning, coordination, status) to conserve tokens, keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, `file:line` refs, the `TECH-RECON` contract line, code blocks).
 
-But the findings comment is a durable artifact a lead reads and an implementer builds from — its prose sections (implementation approach, risks/unknowns, split recommendation) are the story. NEVER write them in caveman. Draft them naturally and run them through the `humanizer` skill before posting, so the assessment reads human-written; leave the verified `file:line` evidence, the LoE token, and the contract line exactly as captured.
+Write the batch summary for the lead in plain, short sentences.
+
+The findings comment is a durable artifact a lead reads and an implementer builds from — its prose sections (implementation approach, risks/unknowns, split recommendation) are the story. Don't write them in caveman. Draft them naturally and run them through the `humanizer` skill before posting, so the assessment reads human-written; leave the verified `file:line` evidence, the LoE token, and the contract line exactly as captured.

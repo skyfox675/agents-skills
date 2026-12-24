@@ -44,6 +44,9 @@ jobs:
       - name: Verify the tool mirrors are in sync
         run: make check
 
+      - name: Test the scripts that ship inside skills
+        run: make test
+
       - name: Build the plugin payload from the canonical .claude sources
         run: python3 scripts/build-plugin.py
 

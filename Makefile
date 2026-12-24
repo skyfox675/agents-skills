@@ -1,10 +1,14 @@
-.PHONY: sync sync-commands sync-agents sync-skills build-plugin check check-commands check-agents check-skills check-plugin
+.PHONY: sync sync-commands sync-agents sync-skills build-plugin check check-commands check-agents check-skills check-plugin test
 
 # Regenerate every mirror and the plugin payload from the canonical Claude sources.
 sync: sync-commands sync-agents sync-skills build-plugin
 
 # Fail if any mirror or the plugin payload is out of date — wire into CI or a pre-commit hook.
 check: check-commands check-agents check-skills check-plugin
+
+# Check every skill against the Agent Skills specification and test the scripts that ship inside skills (standard library only).
+test:
+	python3 -m unittest discover -s tests
 
 # Commands: .claude/commands -> .cursor/commands + .github/prompts + .codex/prompts
 sync-commands:

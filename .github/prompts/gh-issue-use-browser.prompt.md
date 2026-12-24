@@ -10,7 +10,7 @@ Arguments: `${input:args}` — parsed exactly like `/gh-issue` (see `gh-issue.md
 
 ## The browser deep-dive
 
-Run the **browser-diagnosis** skill. It reproduces and root-causes the symptom with whichever browser MCP is connected — Chrome (`claude-in-chrome`), Playwright, Cypress, or Chrome DevTools — and if none is available it falls back to operator-run repro steps. The skill owns the protocol: context/tab isolation, careful-user mutation rules, the dialog hazard, token/cookie redaction, the rabbit-hole guard, and the method (reproduce → trace the failing request via a fetch/XHR shim → mock to isolate → record a repro). The Chrome and Playwright tools are pre-approved above; if you run the Cypress or DevTools MCP, allowlist its tools in `.claude/settings.json`.
+Run the **browser-diagnosis** skill. It reproduces and root-causes the symptom with whichever browser MCP is connected — Chrome (`claude-in-chrome`), Playwright, Cypress, or Chrome DevTools — and if none is available it falls back to operator-run repro steps. The skill owns the protocol: context/tab isolation, careful-user mutation rules, the dialog hazard, token/cookie redaction, the rabbit-hole guard, and the method (reproduce → trace the failing request via a fetch/XHR shim → mock to isolate → record a repro). The Chrome and Playwright tools are pre-approved above, and so are the Chrome DevTools ones for navigating, reading network and console, running scripts and taking snapshots. If you run the Cypress MCP, allowlist its tools in `.claude/settings.json`.
 
 If the dive is substantial, dispatch it as the **diagnostician** agent (read-only, its own context) running that skill — its deliverable is findings, not code.
 

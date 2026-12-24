@@ -1,6 +1,6 @@
 ---
 name: deploy-watching
-description: Single-lane interval watcher that keeps the integration environment's deploys healthy by fixing FORWARD — the deploy-health lane of a multi-agent fleet. Each tick it reads the newest deploy run, locates the red (deploy step vs post-deploy smoke), classifies it transient (concurrent-deploy state-lock race, CI-infra blip, known smoke transient) or real (deterministic IaC error, ordered co-deploy race, regression from a merged commit, contention inside the shared environment), re-runs the former, and mints a forward-fix PR for the latter that preserves the offending commit's intent — never a revert, never a skipped test. Loops on an interval ("/loop <interval> start"). Use when running a deploy lane, when the dev/staging deploy went red after a merge, when deciding whether a red deploy needs a re-run or a code fix, when the environment may be running stale code, or when `pr-checks` hands over a failure rooted in the integration branch rather than a PR's diff.
+description: "Watcher lane that keeps the integration environment's deploys healthy by fixing forward, never with a revert or a skipped test. Each tick it reads the newest deploy, re-runs a transient failure, and opens a fix PR for a real one. Loops with \"/loop <interval> start\". Use to run the deploy lane, when a dev or staging deploy goes red after a merge, to decide between a re-run and a code fix, when the environment may run stale code, or when pr-checks hands over a failure."
 ---
 
 # Deploy Watching
@@ -29,14 +29,14 @@ A **single-lane, interval-driven loop** (`/loop <interval> start`), like the `pr
 
 **Slots = max concurrent fix sub-agents in flight — NOT a cap on runs watched.** Look at every relevant deploy run each tick; queue extra fixes if more break at once than you have slots. Default **1** for this lane. A `slots=N` token in the start prompt overrides.
 
-**You orchestrate; you do not diagnose-by-editing.** Delegate per `MODEL-DEFAULTS.md`:
+**Find the cause before you edit, and use a sub-agent when it pays** (tiers per `references/model-defaults.md` in the `dispatching-subagents` skill):
 
-- **Read-only log trawl, locate, classify** → the cheap tier (`caveman:cavecrew-investigator` or a cheap-tier sub-agent). Deploy and smoke logs are huge; keep them out of your context.
-- **Code edit, ≤2 files, scope obvious** → `caveman:cavecrew-builder`. It has no Bash, so it cannot run tests or open a PR: investigator locates → builder edits → a Bash-capable step (you, or a workhorse sub-agent) verifies and opens the PR.
-- **Anything bigger** (3+ files, cross-cutting, needs tests run to diagnose) → a workhorse sub-agent, which may delegate further on the same rules. **Never the cheap tier for code.**
+- **Read-only log trawl, locate, classify** → the cheap tier (the `scout` agent, or any cheap-tier sub-agent). Deploy and smoke logs are huge; keep them out of your context.
+- **Small fix, cause known** → make it yourself in a worktree, run the tests, open the PR.
+- **Separate or sizeable fix** (cross-cutting, needs long test runs to diagnose, or a second red at the same time) → a workhorse sub-agent. Give it the failing run, the cause so far and the worktree, and ask back for the PR number and test result. **Never the cheap tier for code.**
 - **Premium tier** only on explicit operator instruction or an `agent-model:` label — never self-escalated.
 
-**Sub-agent refusal fallback.** A sub-agent can die on a false-positive safety classification when the fix touches security-adjacent code (malware scanning, upload/presign paths, auth). Narrow the brief so it names less of that surface, split the security-adjacent part into its own small dispatch, or do the fix yourself in a worktree — you are the Bash-capable verify-and-PR step anyway.
+**Sub-agent refusal fallback.** A sub-agent can die on a false-positive safety classification when the fix touches security-adjacent code (malware scanning, upload/presign paths, auth). Don't reword the brief to get past the refusal. Do the fix yourself in a worktree, or report it to the operator with the refusal text.
 
 ## Lane (do not cross)
 

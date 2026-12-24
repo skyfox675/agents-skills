@@ -18,5 +18,6 @@
   {"query": "Spec out our public REST API into documentation for external developers.", "should_trigger": false, "expected": "doc-coauthoring", "note": "API documentation authoring — 'spec' keyword but no Figma/design drift involved."},
   {"query": "Reproduce in the browser why the button's hover state looks wrong on production.", "should_trigger": false, "expected": "browser-diagnosis", "note": "Live-browser repro of a rendering bug = browser-diagnosis, not comparing Figma to code."},
   {"query": "Create a brand-new Figma file and scaffold a starter design system in it.", "should_trigger": false, "expected": "figma:figma-create-new-file", "note": "Authoring a new Figma file = a Figma write skill, not snapshotting an existing file into drift specs."},
-  {"query": "Convert this spreadsheet of survey results into a polished chart.", "should_trigger": false, "expected": "xlsx", "note": "Truly unrelated — spreadsheet/charting work, nothing to do with Figma or design specs."}
+  {"query": "Convert this spreadsheet of survey results into a polished chart.", "should_trigger": false, "expected": "xlsx", "note": "Truly unrelated — spreadsheet/charting work, nothing to do with Figma or design specs."},
+  {"query": "Write the requirements for how the checkout button behaves while a payment is going through.", "should_trigger": false, "expected": "writing-specs", "note": "What a component must do is a requirement, not a design snapshot."}
 ]

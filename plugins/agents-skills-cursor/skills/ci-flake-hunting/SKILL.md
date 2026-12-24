@@ -1,6 +1,6 @@
 ---
 name: ci-flake-hunting
-description: The authoritative method for hunting, root-causing, and fixing CI flakes so the merge queue stops ejecting correct PRs and churn drops. A flake is a test that fails then passes on retry with NO code change explaining it — every red speculative merge-queue build ejects a correct PR and disarms its auto-merge, so a live flake taxes every PR behind it. Encodes the loop — MINE CI history for real flakes → REPRODUCE harsher-than-CI → ROOT-CAUSE the real mechanism (hydration/render race, settle race, mock-order, loading-state race, click-through fragility) → FIX FORWARD (test or component, never mask) → VERIFY by re-running many times → UNSTICK the PRs the flake stranded → REPEAT. And how to tell a true code flake from transient INFRA (CDN/mirror outage, expired token mid-suite, rate-limit/WAF, external-service cap, cloud state-lock, CI-provider billing/outage, upstream bump) which must NOT be code-fixed. Use whenever chasing CI instability, "deflake this spec", "CI keeps ejecting my PR", "is this a flake or real", a shard that intermittently reds the queue, or running the ci-flake-hunter lane. Distinct from ci-speed-hunting (which owns slow-but-green jobs — flake never touches timing/sharding).
+description: "Find, root-cause and fix flaky CI tests so the merge queue stops ejecting correct PRs. Fixes the real race, never with a skip, sleep or retry, and re-runs transient infra failures (mirror outage, expired token, rate limit) instead of changing code. Use for \"deflake this spec\", \"is this a flake or real\", \"CI keeps ejecting my PR\", one failure across several PRs, or the ci-flake-hunter lane. Not for green but slow jobs (ci-speed-hunting) or one open PR's red checks (pr-checks)."
 ---
 
 # CI Flake Hunting (authoritative deflake method)
@@ -9,24 +9,20 @@ A serial merge queue ejects the correct PR at the front the moment a flaky specu
 
 This skill pairs with the `ci-speed-hunting` skill and the `test-driven-development` skill where available (whether the resulting test is well-shaped), and builds on the merge-queue mechanics in `driving-prs-to-merge`. Where a "make it pass" instinct conflicts with this skill's fix-forward rule, this skill wins.
 
-## Lane — what you own, and the two lanes you are constantly confused with
+## Lane — what you own, and the two lanes next to it
 
-**Read this before anything else. Getting it backwards is the one mistake that strands a broken queue.**
+**You own the systemic hunt for instability:**
 
-**You own the systemic hunt for instability.** Concretely, these are YOURS:
-
-- **merge_group / queue failures and the ejections they cause** — the speculative build reds, the correct PR at the front is ejected and its auto-merge disarmed. Killing that flake is the highest-leverage work there is.
+- **The flake behind repeated merge_group / queue failures** — the speculative build reds, the correct PR at the front is ejected and its auto-merge disarmed. Killing that flake is the highest-leverage work there is.
 - **Post-merge failures on `<integration-branch>`** — a red that only shows up after the merge lands.
 - **The recurring flake itself** — a spec that fails then passes on retry with no code change, mined across CI history and killed permanently.
-- **Transient-infra reds** — classify (Step 0), re-run, open NO code PR. Classifying a red as infra *is* doing your job, not handing it away.
+- **Transient-infra reds** — classify (Step 0), re-run, open no code PR. Classifying a red as infra is part of your job, not a handoff.
 
-**Two lanes you must not absorb, and must not hand your work to:**
+**Two lanes to keep separate:**
 
 1. **`pr-checks` (the PR watcher) owns a given open PR's failing checks — not you.** When one PR's gate is red, that watcher unblocks *that PR* (re-run a transient, dispatch a fix for a real diff failure, dequeue and draft a deterministic poison pill, resolve conflicts). You do not babysit individual PRs' red checks. You may freely **mine** those failures as *evidence* to find a recurring flake — reading them is how you hunt — but owning the PR's route to green is theirs.
 
-2. **`ci-speed-hunting` owns exactly one thing: the wall-clock time of jobs that are already GREEN** (sharding, caching, path-filter tiering, the `needs:` graph). It is singularly focused on making CI faster and **never takes a red — not a queue red, not a post-merge red, not a flake, not an infra blip.**
-
-> **Hard rule — never hand a red to the speed lane.** A failing job is *never* a latency problem, and "it's red, so it belongs to `ci-speed-hunter`" is **always wrong**. If you catch yourself routing a failure to speed, stop. The only thing you ever hand to speed is a job that passes but is slow.
+2. **`ci-speed-hunting` owns the wall-clock time of jobs that are already green** (sharding, caching, path-filter tiering, the `needs:` graph). Never hand it a red of any kind: a failing job is not a latency problem, and a red sent there is dropped while the queue stays broken. Hand it only jobs that pass but are slow.
 
 The short version: **speed = slow-but-green. `pr-checks` = this PR's red. You = the instability itself** — the queue-ejecting flake, the post-merge red, the infra blip, hunted across history and fixed forward.
 
@@ -70,7 +66,7 @@ For infra: confirm the signature in the failed job log, re-run the failed jobs (
 
 ## Step 1 — MINE: find the actual high-frequency flakes
 
-Don't guess. Pull the data, rank by frequency, fix worst-first. A test runner that retries usually emits a **`flaky`** summary line when a test fails then passes; CI that forbids flaky still exits non-zero. Grep run logs for `flaky` and the spec name. A merge_group red where the SAME sha passed at the PR-checks level is a flake that only surfaces under the speculative build's timing — the queue-killers. Set `REPO=<owner>/<repo>`.
+Don't guess. Pull the data, rank by frequency, fix worst-first. A test runner that retries usually emits a **`flaky`** summary line when a test fails then passes; CI that forbids flaky still exits non-zero. Grep run logs for `flaky` and the spec name. A merge_group red on a PR whose own checks passed is a **candidate**: either a flake that only surfaces under the queue's timing (the queue-killers), or a real conflict with the current base, which is `pr-checks`'s to fix. Call it a flake when the same spec also fails for unrelated PRs, or when this PR later passed the queue without a new push. Set `REPO=<owner>/<repo>`.
 
 **(a) Recent FAILED jobs across workflows** (the wide net):
 ```bash
@@ -91,9 +87,10 @@ gh pr checks <PR> --repo $REPO --json name,state,link \
 ```bash
 gh run list --repo $REPO --event merge_group --status failure --limit 30 \
   --json databaseId,headBranch -q '.[] | "\(.databaseId)\t\(.headBranch)"'
-# Cross-check: did the SAME sha pass at the PR gate? If yes → flake-only-in-queue (a top target).
-gh run list --repo $REPO --workflow <ci-workflow> --json headSha,conclusion \
-  -q '.[] | select(.headSha=="<sha>") | .conclusion'
+# headBranch ends in /pr-<N>-<sha>; that sha is not the PR's head, so look the PR up by number.
+# Cross-check: did PR <N>'s own checks pass? No output → yes → queue-only candidate (a top target).
+gh pr checks <N> --repo $REPO --json name,state \
+  -q '.[] | select(.state!="SUCCESS" and .state!="SKIPPED") | "\(.name)\t\(.state)"'
 ```
 
 **Raw `gh api`** for fields the CLI doesn't expose — the check-run annotations that quote the failing assertion, and step-level conclusions + durations:
@@ -128,7 +125,7 @@ Write the mechanism down in one sentence before touching code. If you can't, you
 
 - If the **test** races (asserts too early, wrong wait, brittle path) → fix the test: deterministic waits on real signals, direct navigation, gate non-deterministic subsystems in E2E. The behaviour under test stays covered.
 - If the **component** races (a genuine hydration/render bug users could hit) → fix the component. A flake is sometimes a real bug wearing a costume.
-- NEVER mask: no skip, no fixed-duration sleep as a "fix", no retry bump, no assertion loosened to noise, no shard disabled.
+- Never mask: no skip, no fixed-duration sleep as a "fix", no retry bump, no assertion loosened to noise, no shard disabled.
 - Honor `test-driven-development` where available: the test must still verify behaviour through the public interface.
 
 ## Step 5 — VERIFY (prove it's dead)
@@ -137,13 +134,13 @@ Re-run the previously-flaky spec **MANY** times in a production build — repeat
 
 ## Step 6 — SHIP
 
-One PR per coherent root-cause cluster (don't bundle unrelated flakes — keep each reviewable). Conventional commit, e.g. `test: deflake <spec> — <mechanism>` or `fix: <root-cause> — deflake <spec>`. Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). Never `--admin`/`--no-verify`/force past the queue. Then Step 7, then back to Step 1 with refreshed history — a CONTINUOUS lane.
+One PR per coherent root-cause cluster (don't bundle unrelated flakes — keep each reviewable). Conventional commit, e.g. `test: deflake <spec> — <mechanism>` or `fix: <root-cause> — deflake <spec>`. Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project has a review bot that posts after the PR opens, leave the PR unarmed: the `pr-comments` lane arms it after the review. Never `--admin`/`--no-verify`/force past the queue. Then Step 7, then back to Step 1 with refreshed history — a CONTINUOUS lane.
 
 ## Step 7 — UNSTICK the strays your fix just freed (AFTER the fix merges)
 
 Killing the flake on the integration branch is only half the job. While it was live, that flake **ejected other correct PRs** from the merge queue and **disarmed their auto-merge**. Those PRs now sit blocked on a **stale failed run from hours ago**, and nothing re-triggers them automatically. The queue looks jammed; it isn't — it's full of PRs blocked on history.
 
-**Once your fix PR has MERGED**, sweep every open PR whose only red is the shard you just fixed: re-run its stale failed `<ci-workflow>` run (`gh run rerun <id> --failed` — cheap, no checkout), and as reruns go green, re-arm any PR that flips to green-but-unarmed (`gh pr merge <pr> --auto`, no strategy flag under a queue). This is the re-arm-after-ejection mechanic the `pr-checks` and `pr-comments` watcher lanes own — coordinate with them rather than duplicating, and follow the discriminator in `driving-prs-to-merge` (a PR with merge_group history for its current head SHA was ejected; one with none was never armed — leave that to the comments lane).
+**Once your fix PR has MERGED**, sweep every open PR whose only red is the shard you just fixed: re-run its stale failed `<ci-workflow>` run (`gh run rerun <id> --failed` — cheap, no checkout), and as reruns go green, re-arm any PR that flips to green-but-unarmed (`gh pr merge <pr> --auto`, no strategy flag under a queue). This is the re-arm-after-ejection mechanic the `pr-checks` and `pr-comments` watcher lanes own — coordinate with them rather than duplicating, and use rule B in the `pr-checks` skill to tell an ejected PR from one that was never armed. Leave the second kind to the comments lane.
 
 **Two cautions, both load-bearing:**
 - **Verify the flake is actually fixed FIRST** — confirm zero `merge_group` failures on the fixed shard *after* your fix's merge time. Re-running before the fix lands just re-catches the flake.
@@ -183,7 +180,7 @@ await page.goto(`/path/to/${id}`)        // not: click home → list → row →
 You run inside the caveman-mode `ci-flake-hunter` agent. CI logs are huge — the main context risk. Load the `caveman` skill and conserve:
 
 - **Never** dump a full `gh run view --log` into context. Always pipe through `grep -iE` with the smallest decisive pattern (spec name, `flaky`, `✘`, `Timed out`). Quote only the one failing assertion line.
-- Delegate log trawls + selector hunts to a read-only cheap-tier sub-agent (`caveman:cavecrew-investigator`) and keep only its conclusion.
+- When a trawl stays bulky after filtering and your session can start sub-agents, send it to a read-only cheap-tier one (such as the `scout` agent) and keep only its conclusion.
 - Status lines: terse fragments — `mined 12 reds; top=list ops(4/6) → store-hydration race → deflake PR #x (20/20 green)`.
 
 Caveman compresses *prose only* — `gh` commands, selectors, assertion lines, spec names stay byte-exact. Commit messages + PR bodies: normal prose, through the `humanizer` skill.

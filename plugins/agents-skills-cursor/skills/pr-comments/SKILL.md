@@ -1,11 +1,11 @@
 ---
 name: pr-comments
-description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, dispatches a fix sub-agent or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (deliberately not done at dispatch, to avoid racing the bot). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
+description: "Watcher lane that drives review threads on open agent PRs to resolved, then arms auto-merge. Fixes each valid bot or human comment or posts a reasoned counter, and resolves a thread only after the fix is pushed. Loops with \"/loop <interval> start\". Use to run the comments or review lane, when green PRs sit unmerged on open threads, to decide whether a PR is safe to arm yet, or when comments land after a PR is queued."
 ---
 
 # PR Comments Watcher
 
-One job: **drive review threads to resolved, then arm auto-merge.** Auto-merge will not fire while any thread is open, so this lane is what unblocks reviewed PRs. Find new bot/human review comments, fix or counter, push, resolve — and only then enable auto-merge. This lane **owns the initial arm-after-review** (the dispatch lane deliberately does NOT enable auto-merge, to avoid racing the review bot). Nothing else.
+One job: **drive review threads to resolved, then arm auto-merge.** Auto-merge will not fire while any thread is open, so this lane is what unblocks reviewed PRs. Find new bot/human review comments, fix or counter, push, resolve — and only then enable auto-merge. This lane **owns the initial arm-after-review** (where a review bot posts after the PR opens, the dispatch lane leaves auto-merge off, to avoid racing it). Nothing else.
 
 This skill assumes the shared PR mechanics in the `driving-prs-to-merge` skill (thread-resolution GraphQL, `mergeStateStatus`, the async-orphan trap, force-push discipline). This skill adds only the **single-lane watcher loop** and the **arm/disarm gate** on top of it.
 
@@ -26,12 +26,12 @@ Project-agnostic; the adopting project defines these in its own CLAUDE.md (the f
 
 A **single-lane, interval-driven loop** — one concern, scanned end-to-end every tick (`/loop <interval> start`). This differs from the N-slot event loop in `orchestrating-slots` (which fills mixed slots reactively) and from the one-shot `pr-rescuer` (which fixes one named PR). One watcher per lane; lanes do not cross (see below).
 
-**Slots = max fix sub-agents running at once — NOT a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs need fixes than you have slots, queue the rest for the next tick — never skip a PR because slots are full. Pick a small fixed default (≈2 for this lane) and tune to the machine; a `slots=N` token in the start prompt overrides.
+**Slots = max fixes in flight at once — not a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs need fixes than you have slots, queue the rest for the next tick — never skip a PR because slots are full. Pick a small fixed default (≈2 for this lane) and tune to the machine; a `slots=N` token in the start prompt overrides.
 
-**You orchestrate; you do not write fixes yourself.** Delegate per `MODEL-DEFAULTS.md`:
+**Make the fixes yourself, and use a sub-agent when it pays.** Most review fixes are a few lines: apply them on the PR branch in its worktree, run the tests, commit, push. If your session can start sub-agents, hand one over when the work is separate and sizeable, such as fixes on two PRs at once or one that needs a long read of code you won't use again. Name the PR, branch, worktree and thread in the brief, and ask back for the pushed SHA and the test result.
 
-- **Anything that writes or edits code (applying a review fix) → a workhorse sub-agent** (prefer `caveman:cavecrew-builder` for ≤2-file fixes — compressed output, most review nits qualify). Never the cheap tier for code.
-- **Trivial read-only shell → the cheap tier** (a `gh`/`grep`/`ls` one-liner, a path lookup, `caveman:cavecrew-investigator` locating something). Nothing that edits.
+- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `references/model-defaults.md` in the `dispatching-subagents` skill).
+- **Read-only lookups go to the cheap tier** when your session can start sub-agents (the `scout` agent, to locate something). Nothing that edits.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see the `gh-issue-labels` / `jira-issue-fields` skills). Counter-replies you post yourself are normal prose, written by you.
 
 Run the loop on the workhorse tier. Judging a thread (valid fix vs reasoned counter) and the arm/disarm gate are the high-attention steps; the one place to consider operator-gated premium escalation, never on your own.
@@ -48,9 +48,9 @@ You do NOT touch: dispatching new issues (the dispatch lane — see `dispatching
 
 **Agent PR (shared definition across lanes):** an open PR whose author OR assignee = your login (`gh api user --jq .login`) — opened by a sub-agent this operator dispatched. Scope every scan to YOUR login only; never touch another operator's PRs.
 
-1. List open agent PRs. For each, list unresolved review threads via the GraphQL query in `driving-prs-to-merge` (`gh pr view --json reviewThreads` can return EMPTY even when threads exist — use raw GraphQL). Treat `<bot-reviewer>` threads identically to human threads.
+1. List open agent PRs. For each, list unresolved review threads via the GraphQL query in `driving-prs-to-merge` (`gh pr view` has no field for review threads — use raw GraphQL). Treat `<bot-reviewer>` threads identically to human threads.
 2. For each unresolved thread:
-   - **Valid** → dispatch a workhorse sub-agent to apply the fix on the PR branch (prefer `caveman:cavecrew-builder` for ≤2-file fixes).
+   - **Valid** → apply the fix on the PR branch.
    - **Wrong / out of scope** → post a reasoned counter-reply (verify before agreeing or refusing — no performative agreement, no reflexive dismissal).
    - **One writer per branch:** if the `pr-checks` lane is also pushing a CI fix to this same branch, do not push concurrently. Re-sync (`git merge origin/<branch>`) before pushing; if HEAD moved under you, merge onto it — never force-push another lane's commits.
 3. **Resolve the thread ONLY after the fix is pushed** (or the counter is posted and stands). Order is strict: push first, confirm pushed (`git log origin/<branch>..HEAD` is empty), then resolve. Never resolve a thread whose fix is still local/uncommitted — that merges pre-fix code under falsely-resolved threads.
@@ -66,13 +66,13 @@ Enable auto-merge only when **BOTH** hold:
 
 When both true: `gh pr merge <PR#> --auto <merge-strategy>` (merge queue active → omit the strategy flag, or the queue silently drops enrollment — see `driving-prs-to-merge`).
 
-**After arming, keep watching the PR.** A late bot/human comment can still land once the PR is already queued — the original race. Do NOT assume the queue holds for a new unresolved thread. If a fresh thread appears on an armed PR: `gh pr merge <PR#> --disable-auto` first, then fix → push → resolve → re-arm per this gate.
+**After arming, keep watching the PR.** A late bot/human comment can still land once the PR is already queued — the original race. Do NOT assume the queue holds for a new unresolved thread. If a fresh thread appears on an armed PR: `gh pr merge <PR#> --disable-auto` first, then fix → push → resolve → re-arm per this gate. If the PR is already in the queue, `--disable-auto` doesn't take it out and GitHub rejects your push: dequeue it as well (the command is in `references/merge-queue.md` of the `driving-prs-to-merge` skill).
 
 Never post `<ai-mention-trigger>` from any agent — it is a human-only trigger; one AI session invoking another creates unsupervised loops. Enforce with a permission deny rule matching the mention string.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This lane runs in a high-volume, repetitive loop where tokens compound across many ticks and agents. Operate in **caveman mode** (load the `caveman` skill) for all working output. Delegate code edits to sub-agents (or `caveman:cavecrew-investigator`/`-builder` for small scoped changes) so diffs and logs stay out of your context.
+This lane runs in a high-volume, repetitive loop where tokens compound across many ticks and agents. Operate in **caveman mode** (load the `caveman` skill) for all working output. Filter long diffs and logs before you read them, so they stay out of your context.
 
 Report per tick: `PRs N, open threads M, fixes pushed+resolved K, countered J, auto-merge armed: #x, waiting-on-bot: #y`.
 

@@ -4,7 +4,7 @@ Aggregate queries for the derived metrics in [`claude-code-telemetry.md`](claude
 
 Placeholders: `<repo-key>` / `<repo>` is the `<repo-filter>` attribute and value; `<since>` is the window start as ISO 8601 UTC.
 
-**For Prometheus and Loki, use the helper.** [`../scripts/telemetry-query.sh`](../scripts/telemetry-query.sh) runs one query per call with plain `curl` and `jq`, prints only grouping labels and values, refuses any query not wrapped in an aggregation, and implements the Loki session floor below as its `floor` mode. Auth comes from a curl config file named in `TELEMETRY_CURLRC`. The raw recipes below are for other backends and for reading what the helper does.
+**For Prometheus and Loki, use the helper.** [`scripts/telemetry-query.sh`](../scripts/telemetry-query.sh) runs one query per call with plain `curl` and `jq`, prints only grouping labels and values, refuses any query not wrapped in an aggregation, and implements the Loki session floor below as its `floor` mode. Auth comes from a curl config file named in `TELEMETRY_CURLRC`. The raw recipes below are for other backends and for reading what the helper does.
 
 ```bash
 export PROM_URL=<prometheus-api-base> LOKI_URL=<loki-api-base> TELEMETRY_CURLRC=<mode-600-curl-config>

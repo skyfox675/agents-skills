@@ -32,7 +32,7 @@ See `dispatching-subagents`, the `/dispatch` command, and the `implementer` agen
 
 A single-lane interval loop over a surface that already exists.
 
-It wakes on a schedule (`/loop <interval> start`), scans everything in its lane, does the one thing it owns, reports a single line, and goes back to sleep. Watchers are reactive. They respond to state sitting on PRs right now, and they do not go looking for trouble elsewhere.
+It has a session of its own (`claude --agent <name>`) and wakes on a schedule (`/loop <interval> start`). It scans everything in its lane, does the one thing it owns, reports a single line, and goes back to sleep. Watchers are reactive. They respond to state sitting on PRs right now, and they do not go looking for trouble elsewhere.
 
 The watchers in this repo:
 
@@ -109,6 +109,16 @@ The single most common mistake is routing a red job to the speed lane. It never 
 | `ci-speed-hunting` | Wall-clock time of jobs that are already **green** | Any red job, of any kind |
 | `pr-checks` (watcher) | A given open **PR's** failing checks, conflicts, queue health | The systemic hunt |
 | `ci-flake-hunting` | The **instability itself**: queue failures and the ejections they cause, post-merge reds, the recurring flake, transient infra | Timing, sharding, caching |
+
+## spec
+
+One HTML file in git that says what must be true and how you would see that it's true. It holds **requirements** (one rule each, `FEAT-LOAN-001.R1`), and each requirement holds the **scenarios** that prove it (Given/When/Then, `FEAT-LOAN-001.R1.S1`). The IDs are permanent, so tests, issues and pull requests can point at them.
+
+Every scenario has a state, and the difference matters. **Settled** means the owner or an approved source said so. **Assumed** means the writer filled a gap. **Problem** means it contradicts something or a serious question is open. An agent never settles its own guess, and working code doesn't settle one either.
+
+A design snapshot from `figma-specs` is not a spec in this sense. It records what the design is, not what must be true.
+
+See `writing-specs`, and `spelunking-specs` for getting specs out of existing code.
 
 ## Supporting terms
 

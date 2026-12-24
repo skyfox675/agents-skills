@@ -1,0 +1,20 @@
+[
+  {"query": "Write a spec for letting members renew a book online.", "should_trigger": true, "expected": "writing-specs", "note": "Plain 'write a spec' for a feature."},
+  {"query": "Here are my notes from the call with the lending team. Turn them into requirements with acceptance scenarios.", "should_trigger": true, "expected": "writing-specs", "note": "Notes into requirements plus scenarios."},
+  {"query": "Add a requirement to FEAT-LOAN-001 for what happens when the book is reserved.", "should_trigger": true, "expected": "writing-specs", "note": "Changing an existing spec by ID."},
+  {"query": "The owner confirmed that overdue loans can't be renewed. Update the spec.", "should_trigger": true, "expected": "writing-specs", "note": "An assumption becomes settled."},
+  {"query": "We dropped renewing by phone. Take it out of the spec without breaking the tests that point at it.", "should_trigger": true, "expected": "writing-specs", "note": "Retiring an ID."},
+  {"query": "Does this change to the renewals spec need a patch or a minor version?", "should_trigger": true, "expected": "writing-specs", "note": "Version rules."},
+  {"query": "Write the business rules for late fees as Given/When/Then so the testers and the staff can both read them.", "should_trigger": true, "expected": "writing-specs", "note": "Business rules as Gherkin."},
+  {"query": "The spec check says the map is out of date. What do I do?", "should_trigger": true, "expected": "writing-specs", "note": "The script's own output."},
+  {"query": "Spec out how waiting lists should work before anyone builds it.", "should_trigger": true, "expected": "writing-specs", "note": "Future behavior, not existing code."},
+  {"query": "I inherited this app and nobody knows how it works. Spec out the whole codebase.", "should_trigger": false, "expected": "spelunking-specs", "note": "Mapping existing code."},
+  {"query": "Refresh the specs we generated from the code now that the auth module moved.", "should_trigger": false, "expected": "spelunking-specs", "note": "Re-mapping code, which then uses this format."},
+  {"query": "File a GitHub issue for the renewal button doing nothing, with acceptance criteria.", "should_trigger": false, "expected": "gh-issue-filing", "note": "A ticket, not a spec."},
+  {"query": "Create a Jira story for online renewals that an agent can pick up.", "should_trigger": false, "expected": "jira-issue-filing", "note": "A Jira ticket."},
+  {"query": "Issue #88 is vague. Ask me questions until the story is clear.", "should_trigger": false, "expected": "grooming-issues", "note": "Grooming an existing issue."},
+  {"query": "Snapshot our Figma components so we can tell when the design changes.", "should_trigger": false, "expected": "figma-specs", "note": "Design snapshot."},
+  {"query": "Help me write a proposal for switching to a new catalog vendor.", "should_trigger": false, "expected": "doc-coauthoring", "note": "A proposal."},
+  {"query": "How hard would it be to build issue #51? Give me an approach and an estimate.", "should_trigger": false, "expected": "technical-recon", "note": "Sizing one issue."},
+  {"query": "Write Playwright tests for the renewals page.", "should_trigger": false, "expected": "none", "note": "Test code. The word 'spec' in a test file name is not this."}
+]

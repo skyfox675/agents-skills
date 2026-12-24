@@ -26,6 +26,8 @@ make sync     # regenerate every mirror and every plugin payload
 make check    # fails if anything drifted — run this in CI
 ```
 
+If you change a skill or a script that ships inside one, run `make test`. The tests live in `tests/`, need only Python, and are not part of the plugin.
+
 Skills are read directly from `.claude/skills/` by Claude Code, Cursor, and Copilot, so they need no mirror. Kiro, OpenCode, and Codex read the same Agent Skills format but from their own dirs, so `.kiro/skills`, `.opencode/skills`, and `.agents/skills` are symlinks to `.claude/skills` — `make sync-skills` creates them; `make check-skills` verifies. Still one source of truth.
 
 Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates). They are shareable, not wired to this repo, and have no mirror — keep them dependency-free and generic, with every external tool optional (skip-if-absent). See [`hooks/README.md`](hooks/README.md).
@@ -34,20 +36,21 @@ Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates
 
 ## Adding things
 
-- **A skill** — `SKILL.md` with YAML frontmatter (`name`, `description`). The `name` is a public API; renaming it breaks consumers, so keep it stable. Make the `description` action-oriented; it is what each tool uses to decide when to trigger. A **pointer skill** records a name and an upstream link only — never inline upstream content. Ship triggering evals at `<skill>/evals/triggering.json` (8–10 should-trigger queries plus 8–10 should-not-trigger near-misses, per the skill-creator method).
+- **A skill** — `SKILL.md` with YAML frontmatter (`name`, `description`), in the [Agent Skills specification](https://agentskills.io/specification). Keep it under 500 lines and 5,000 tokens: put detail that only some runs need in `references/`, and say in `SKILL.md` when to read it. The `name` is a public API; renaming it breaks consumers, so keep it stable. Make the `description` action-oriented; it is what each tool uses to decide when to trigger. Keep it under 500 characters. A **pointer skill** records a name and an upstream link only — never inline upstream content. Ship triggering evals at `<skill>/evals/triggering.json` (8–10 should-trigger queries plus 8–10 should-not-trigger near-misses, per the skill-creator method).
 - **A command** — add it to `.claude/commands/`, then run `make sync`.
-- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill and pick the right model tier (see [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md)).
+- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill, and pick the right model tier and effort (see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md)).
 
 ## House style
 
-- **Token discipline.** Orchestration artifacts operate in **caveman** mode (terse working output) and write durable, human-read prose — issue and ticket bodies, PR descriptions — through **humanizer**. Machine-precise content (labels, JQL, `gh` and MCP commands, `file:line`, code blocks, output contracts) stays byte-exact.
-- **Models** are tiered: the cheapest capable model per task, premium operator-gated. See [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md).
+- **Token discipline.** Orchestration artifacts operate in **caveman** mode (terse working output between agents and in loop ticks), write the final report to the operator in plain, short sentences, and write durable, human-read prose — issue and ticket bodies, PR descriptions — through **humanizer**. Machine-precise content (labels, JQL, `gh` and MCP commands, `file:line`, code blocks, output contracts) stays byte-exact.
+- **Models** are tiered: the cheapest capable model per task, premium operator-gated. See [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md).
 - **Docs** are tool-neutral with sentence-case headings; run README and doc prose through humanizer so it does not read as AI-generated.
 
 ## Before you open a PR
 
 - [ ] No private, secret, or prior-project data (grep your diff).
 - [ ] `make check` passes (mirrors in sync).
+- [ ] `make test` passes, if you touched a skill or a script.
 - [ ] New skills have `evals/triggering.json`, and every frontmatter parses.
 - [ ] Branch off `main`; describe what changed and why.
 

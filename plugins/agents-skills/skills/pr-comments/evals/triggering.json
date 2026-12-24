@@ -7,7 +7,7 @@
   {"query": "A reviewer says my null check is wrong but I think they misread the code. How do I handle that thread?", "should_trigger": true, "expected": "pr-comments", "note": "Wrong/out-of-scope feedback gets a reasoned counter, verified — not performative agreement."},
   {"query": "Can I mark the review thread resolved now? The fix is committed locally.", "should_trigger": true, "expected": "pr-comments", "note": "Strict ordering rule: push first, confirm pushed, THEN resolve. Never resolve an unpushed fix."},
   {"query": "Sweep the open PRs and close out any outstanding reviewer feedback so they can land.", "should_trigger": true, "expected": "pr-comments", "note": "Describes the lane's per-tick job without naming it."},
-  {"query": "gh pr view --json reviewThreads is coming back empty but I can see comments in the UI.", "should_trigger": true, "expected": "pr-comments", "note": "The known trap — use raw GraphQL for review threads."},
+  {"query": "gh pr view shows no review threads but I can see comments in the UI.", "should_trigger": true, "expected": "pr-comments", "note": "The known trap — use raw GraphQL for review threads."},
 
   {"query": "The typecheck job is red on PR #412 — fix it.", "should_trigger": false, "expected": "pr-checks", "note": "A failing required check is the pr-checks lane, not review threads."},
   {"query": "PR #388 got kicked out of the merge queue and lost its auto-merge. Re-arm it.", "should_trigger": false, "expected": "pr-checks", "note": "Re-arm-after-ejection is explicitly the pr-checks lane's, not this one — the load-bearing boundary."},

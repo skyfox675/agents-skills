@@ -1,0 +1,280 @@
+<!--
+---
+id: "TYPE-AREA-001"
+title: "[Short title]"
+status: "Draft"
+owner: "[Team or role]"
+summary: "[One sentence: what this covers.]"
+version: "0.1.0"
+change: "First draft."
+related: []
+retired_ids: []
+---
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TYPE-AREA-001: [Short title]</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#ffffff, #14171b);
+    --panel: light-dark(#f4f6f8, #1d2228);
+    --text: light-dark(#1b2027, #e6eaef);
+    --muted: light-dark(#525c68, #a9b3be);
+    --line: light-dark(#c9d1d9, #3b444e);
+    --edge: light-dark(#8693a1, #6f7c89);
+    --link: light-dark(#0a55a3, #8fc3ff);
+    --focus: light-dark(#0a55a3, #8fc3ff);
+    --settled: light-dark(#d3efdc, #1b4530);
+    --settled-text: light-dark(#0e3b21, #d9f6e4);
+    --settled-line: light-dark(#2e7d4f, #63b98a);
+    --assumed: light-dark(#ffe58a, #574409);
+    --assumed-text: light-dark(#443400, #ffeeb5);
+    --assumed-line: light-dark(#8a6a00, #e0b93a);
+    --problem: light-dark(#ffd0cb, #611f1b);
+    --problem-text: light-dark(#66130f, #ffdedb);
+    --problem-line: light-dark(#b3261e, #ff8f86);
+    --pill-text: light-dark(#ffffff, #1c1206);
+    --assumed-pill: light-dark(#6e5400, #ffd860);
+    --problem-pill: light-dark(#a3211a, #ffa39c);
+  }
+  :root:has(#theme-light:checked) { color-scheme: light; }
+  :root:has(#theme-dark:checked) { color-scheme: dark; }
+
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1rem; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 1rem/1.6 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  header, main { width: min(100% - 2rem, 66rem); margin-inline: auto; }
+  header { padding-top: 2rem; }
+  main { padding-bottom: 4rem; }
+  main > section, nav { margin-top: 2.75rem; }
+  h1 { margin: 0.25rem 0 0.5rem; font-size: 2rem; line-height: 1.2; text-wrap: balance; }
+  h2 { margin: 0 0 0.75rem; font-size: 1.35rem; line-height: 1.3; }
+  h3 { margin: 0; font-size: 1rem; }
+  h4 { margin: 0; font-size: 1rem; }
+  p, main > section > ul, main > section > ol, dl { max-width: 44rem; }
+  a { color: var(--link); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  :target { outline: 3px solid var(--focus); outline-offset: 6px; border-radius: 4px; }
+
+  .skip { position: absolute; left: -999rem; }
+  .skip:focus { left: 1rem; top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--page); }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between; }
+  .meta { margin: 0; color: var(--muted); }
+  .meta [data-field="id"] { color: var(--text); font-weight: 700; }
+  .lead { margin: 0; font-size: 1.15rem; }
+  .owner { margin: 0.5rem 0 0; color: var(--muted); }
+  .theme { display: flex; gap: 0.9rem; margin: 0; padding: 0; border: 0; color: var(--muted); }
+  .theme legend { float: left; margin-right: 0.9rem; padding: 0; }
+  .theme input { accent-color: var(--link); }
+
+  .map-scroll { overflow-x: auto; }
+  .map { display: block; width: 100%; min-width: 54rem; height: auto; font: 14px system-ui, sans-serif; }
+  .map a { text-decoration: none; }
+  .map a:focus-visible { outline: none; }
+  .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+  .box { fill: var(--panel); stroke: var(--line); }
+  .node-id { fill: var(--text); font-weight: 700; }
+  .node-text { fill: var(--text); }
+  .node-settled .box { fill: var(--settled); stroke: var(--settled-line); }
+  .node-settled text { fill: var(--settled-text); }
+  .node-assumed .box { fill: var(--assumed); stroke: var(--assumed-line); }
+  .node-assumed text { fill: var(--assumed-text); }
+  .node-problem .box { fill: var(--problem); stroke: var(--problem-line); }
+  .node-problem text { fill: var(--problem-text); }
+  .node-assumed .pill { fill: var(--assumed-pill); }
+  .node-problem .pill { fill: var(--problem-pill); }
+  .node .pill-text { fill: var(--pill-text); font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .node:hover .box { stroke: var(--text); }
+  .node:focus-visible .box { stroke: var(--focus); stroke-width: 4; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; max-width: none; margin: 0.75rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+  .legend b { color: var(--text); }
+  .swatch, .scenario h4::before {
+    content: "";
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    margin-right: 0.45em;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    vertical-align: -0.05em;
+  }
+  .swatch-settled, [data-state="settled"] h4::before { background: var(--settled); border-color: var(--settled-line); }
+  .swatch-assumed, [data-state="assumed"] h4::before { background: var(--assumed); border-color: var(--assumed-line); }
+  .swatch-problem, [data-state="problem"] h4::before { background: var(--problem); border-color: var(--problem-line); }
+
+  .contents, .contents ul { padding-left: 1.25rem; }
+  .contents li { margin: 0.2rem 0; }
+
+  .requirement { margin-top: 2.25rem; }
+  .rule { margin: 0.25rem 0 0; font-size: 1.15rem; }
+  .scenario { margin-top: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 6px; }
+  .steps { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .steps li { padding-left: 4rem; text-indent: -4rem; }
+  .steps b { display: inline-block; width: 3.72rem; text-indent: 0; }
+  .state { width: fit-content; margin: 0.5rem 0 0; padding: 0.15rem 0.6rem; border-radius: 4px; background: var(--settled); color: var(--settled-text); }
+  [data-state="assumed"] .state { background: var(--assumed); color: var(--assumed-text); }
+  [data-state="problem"] .state { background: var(--problem); color: var(--problem-text); }
+
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; overflow-wrap: normal; }
+  th, td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .changelog { min-width: 40rem; }
+  td { min-width: 5rem; }
+  .changelog td:nth-child(-n + 2) { white-space: nowrap; }
+  dt { font-weight: 700; }
+  dd { margin: 0 0 0.75rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#requirements">Skip to the requirements</a>
+<header>
+  <div class="bar">
+    <p class="meta"><span data-field="id">TYPE-AREA-001</span> &middot; <span data-field="status">Draft</span> &middot; Version <span data-field="version">0.1.0</span></p>
+    <fieldset class="theme">
+      <legend>Colors</legend>
+      <label><input type="radio" name="theme" id="theme-system" checked> System</label>
+      <label><input type="radio" name="theme" id="theme-light"> Light</label>
+      <label><input type="radio" name="theme" id="theme-dark"> Dark</label>
+    </fieldset>
+  </div>
+  <h1 data-field="title">[Short title]</h1>
+  <p class="lead" data-field="summary">[One sentence: what this covers.]</p>
+  <p class="owner">Owner: [Team or role]</p>
+</header>
+<main>
+
+<section id="map">
+<h2>Scenario map</h2>
+<!-- generated:map -->
+<div class="map-scroll" role="region" aria-label="Scenario map" tabindex="0">
+<svg class="map" viewBox="0 0 950 118" role="group" aria-label="TYPE-AREA-001, its requirements and their scenarios">
+<path class="edge" d="M204 59C232 59 232 59 260 59"/>
+<path class="edge" d="M560 59C588 59 588 29 616 29"/>
+<path class="edge" d="M560 59C588 59 588 89 616 89"/>
+<a class="node" href="#summary" aria-label="TYPE-AREA-001: [Short title]">
+<title>TYPE-AREA-001: [Short title]</title>
+<rect class="box" x="4" y="34" width="200" height="50" rx="6"/>
+<text class="node-id" x="16" y="55">TYPE-AREA-001</text>
+<text class="node-text" x="16" y="74">[Short title]</text>
+</a>
+<a class="node" href="#TYPE-AREA-001.R1" aria-label="TYPE-AREA-001.R1: [One rule in one plain sentence.]">
+<title>TYPE-AREA-001.R1: [One rule in one plain sentence.]</title>
+<rect class="box" x="260" y="34" width="300" height="50" rx="6"/>
+<text class="node-id" x="272" y="55">R1</text>
+<text class="node-text" x="272" y="74">[One rule in one plain sentence.]</text>
+</a>
+<a class="node node-assumed" href="#TYPE-AREA-001.R1.S1" aria-label="TYPE-AREA-001.R1.S1, assumed: [The usual case]">
+<title>TYPE-AREA-001.R1.S1, assumed: [The usual case]</title>
+<rect class="box" x="616" y="4" width="330" height="50" rx="6"/>
+<rect class="pill" x="866" y="10" width="72" height="20" rx="10"/>
+<text class="pill-text" x="902" y="24">Assumed</text>
+<text class="node-id" x="628" y="25">S1</text>
+<text class="node-text" x="628" y="44">[The usual case]</text>
+</a>
+<a class="node node-assumed" href="#TYPE-AREA-001.R1.S2" aria-label="TYPE-AREA-001.R1.S2, assumed: [An edge that matters: nothing found, done twice, refused or too late]">
+<title>TYPE-AREA-001.R1.S2, assumed: [An edge that matters: nothing found, done twice, refused or too late]</title>
+<rect class="box" x="616" y="64" width="330" height="50" rx="6"/>
+<rect class="pill" x="866" y="70" width="72" height="20" rx="10"/>
+<text class="pill-text" x="902" y="84">Assumed</text>
+<text class="node-id" x="628" y="85">S2</text>
+<text class="node-text" x="628" y="104">[An edge that matters: nothing found, done…</text>
+</a>
+</svg>
+</div>
+<ul class="legend">
+<li><span class="swatch swatch-settled"></span><b>Settled</b>: the owner or an approved source says so</li>
+<li><span class="swatch swatch-assumed"></span><b>Assumed</b>: the writer filled a gap</li>
+<li><span class="swatch swatch-problem"></span><b>Problem</b>: it contradicts something, or a serious question is open</li>
+</ul>
+<!-- /generated:map -->
+</section>
+
+<nav id="contents" aria-labelledby="contents-heading">
+<h2 id="contents-heading">Contents</h2>
+<!-- generated:contents -->
+<ul class="contents">
+<li><a href="#map">Scenario map</a></li>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#requirements">Requirements</a>
+<ul>
+<li><a href="#TYPE-AREA-001.R1">TYPE-AREA-001.R1</a> [One rule in one plain sentence.]</li>
+</ul></li>
+<li><a href="#open-questions">Open questions</a></li>
+<li><a href="#changelog">Changelog</a></li>
+</ul>
+<!-- /generated:contents -->
+</nav>
+
+<section id="summary">
+<h2>Summary</h2>
+<p>[What this is for and who it is for, in a few sentences.]</p>
+</section>
+
+<section id="requirements">
+<h2>Requirements</h2>
+
+<article class="requirement" id="TYPE-AREA-001.R1">
+  <h3><a href="#TYPE-AREA-001.R1">TYPE-AREA-001.R1</a></h3>
+  <p class="rule">[One rule in one plain sentence.]</p>
+
+  <section class="scenario" id="TYPE-AREA-001.R1.S1" data-state="assumed">
+    <h4><a href="#TYPE-AREA-001.R1.S1">S1</a> [The usual case]</h4>
+    <p class="state">Assumed: [why you had to fill this gap]</p>
+    <ol class="steps">
+      <li><b>Given</b> [a concrete starting point, with invented names and values]</li>
+      <li><b>When</b> [one thing happens]</li>
+      <li><b>Then</b> [something you could observe]</li>
+    </ol>
+  </section>
+
+  <section class="scenario" id="TYPE-AREA-001.R1.S2" data-state="assumed">
+    <h4><a href="#TYPE-AREA-001.R1.S2">S2</a> [An edge that matters: nothing found, done twice, refused or too late]</h4>
+    <p class="state">Assumed: [why you had to fill this gap]</p>
+    <ol class="steps">
+      <li><b>Given</b> [a concrete starting point]</li>
+      <li><b>When</b> [one thing happens]</li>
+      <li><b>Then</b> [something you could observe]</li>
+    </ol>
+  </section>
+</article>
+
+</section>
+
+<section id="open-questions">
+<h2>Open questions</h2>
+<ul>
+<li>[A question, who can answer it, and the scenario it decides. Remove this section when there are none.]</li>
+</ul>
+</section>
+
+<section id="changelog">
+<h2>Changelog</h2>
+<div class="table-scroll" role="region" aria-label="Changelog" tabindex="0">
+<table class="changelog">
+<thead><tr><th>Version</th><th>Date</th><th>What changed</th><th>Why</th></tr></thead>
+<tbody>
+  <tr><td>0.1.0</td><td>[YYYY-MM-DD]</td><td>First draft.</td><td>[Why this spec is needed.]</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</main>
+</body>
+</html>

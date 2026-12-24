@@ -4,21 +4,21 @@ Shared instructions for AI coding tools (Cursor, GitHub Copilot, OpenAI Codex, a
 
 ## What this repository is
 
-A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: no application code, no build step, no test runner. "Correctness" means each artifact is valid for its target tool and works when dropped into a consumer's environment.
+A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: no application code, no build step; the only tests cover the format of the skills and agents, and the scripts that ship inside skills (`make test`). "Correctness" means each artifact is valid for its target tool and works when dropped into a consumer's environment.
 
 Because it is public and reusable, every artifact must be **clean of personal and prior-project data**: no employer names, internal URLs, ticket IDs, secrets, private file paths, or learnings that only make sense inside one codebase. Keep learnings *isolated* — phrased generically so they apply anywhere.
 
-**Primary goal: extreme token savings at the highest practical accuracy.** Every authored skill operates in **caveman** mode, and model spend is **tiered** (cheapest capable model per task, mechanical work offloaded to a cheap-tier subagent, premium reserved for operator-gated hard reasoning) — see [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md).
+**Primary goal: extreme token savings at the highest practical accuracy.** Every authored skill operates in **caveman** mode for working output (reports to a person are plain, short sentences), and model spend is **tiered** (cheapest capable model per task, bulky mechanical work offloaded to a cheap-tier subagent, premium reserved for operator-gated hard reasoning) — see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md).
 
 ## Repository layout
 
 - `.claude/skills/<skill-name>/SKILL.md` — one directory per skill; YAML frontmatter (`name`, `description`) + body. Supporting files (`references/`, scripts) alongside.
-- `.claude/agents/<agent-name>.md` — one file per agent; frontmatter (`name`, `description`, `tools`, optional `model`) + system prompt. Ships 18 tiered worker agents (`scout` cheap; `builder`/`reviewer`/`implementer`/`pr-rescuer`/`diagnostician`/`verifier`/`spelunker`/`design-mapper` workhorse — these the commands dispatch — plus the `pr-dispatcher`/`pr-comments`/`pr-checks`/`pr-cleanup` single-lane PR watchers, the `deploy-watcher` deploy-health lane, and the `ci-speed-hunter`/`ci-flake-hunter` continuous CI lanes, the `token-bleed-hunter` token-efficiency lane and the `branch-ff` fast-forward lane, all run via `/loop`). Mirrored to Cursor (`.cursor/agents/`), Copilot (`.github/agents/*.agent.md`), Kiro (`.kiro/agents/`), OpenCode (`.opencode/agents/`) and Codex (`.codex/agents/*.toml`) via `make sync-agents`; never hand-edit the mirrors (`.codex/config.toml` is hand-maintained). Skills are exposed to Kiro, OpenCode and Codex (same Agent Skills format) as symlinks `.kiro/skills` / `.opencode/skills` / `.agents/skills` → `.claude/skills` via `make sync-skills`.
+- `.claude/agents/<agent-name>.md` — one file per agent; frontmatter (`name`, `description`, `tools`, optional `model` and `effort`) + system prompt. Ships 18 tiered worker agents (`scout` cheap; `builder`/`reviewer`/`implementer`/`pr-rescuer`/`diagnostician`/`verifier`/`spelunker`/`design-mapper` workhorse — these the commands dispatch — plus the `pr-dispatcher`/`pr-comments`/`pr-checks`/`pr-cleanup` single-lane PR watchers, the `deploy-watcher` deploy-health lane, and the `ci-speed-hunter`/`ci-flake-hunter` continuous CI lanes, the `token-bleed-hunter` token-efficiency lane and the `branch-ff` fast-forward lane, all run via `/loop`). Mirrored to Cursor (`.cursor/agents/`), Copilot (`.github/agents/*.agent.md`), Kiro (`.kiro/agents/`), OpenCode (`.opencode/agents/`) and Codex (`.codex/agents/*.toml`) via `make sync-agents`; never hand-edit the mirrors (`.codex/config.toml` is hand-maintained). Skills are exposed to Kiro, OpenCode and Codex (same Agent Skills format) as symlinks `.kiro/skills` / `.opencode/skills` / `.agents/skills` → `.claude/skills` via `make sync-skills`.
 - `.claude-plugin/marketplace.json` + `plugins/agents-skills/` (Claude Code) and `.cursor-plugin/marketplace.json` + `plugins/agents-skills-cursor/` (Cursor) and `.agents/plugins/marketplace.json` + `plugins/agents-skills-codex/` (Codex/ChatGPT, skills only) — this repo is its own plugin marketplace for all three ecosystems. The plugin payload is **generated** from `.claude/{skills,agents,commands}` via `make build-plugin`; never hand-edit it. Released by `.github/workflows/release-plugin.yml` as CalVer `YYYY.M.D.N`, tagged `v<version>`, with one zip per plugin + per-skill zips.
-- `.claude/settings.json` — Claude Code config (`model: opus`, `includeCoAuthoredBy: false`).
+- `.claude/settings.json` — Claude Code config (`model: opus`, `includeCoAuthoredBy: false`). The `opus` pin is the maintainer's choice for sessions in this repo, not the default the artifacts recommend.
 - `CLAUDE.md` — Claude Code's copy of this guidance.
 - `README.md` — human entry point.
-- `GLOSSARY.md` — the repo's vocabulary (slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed). The distinctions are load-bearing.
+- `GLOSSARY.md` — the repo's vocabulary (slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec). The distinctions are load-bearing.
 
 ## Two kinds of skill
 
@@ -47,17 +47,19 @@ Author content once (canonically under `.claude/`) and expose it to the other to
 
 ## Model selection policy
 
-Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md):
+Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md):
 
-- **Cheap / mechanical** (`ls`/`grep`/`git status`, lookups, listing, fixed-command runs) — Haiku 4.5 or each platform's cheapest native model (Copilot Raptor Mini, Cursor free Auto), always **offloaded to a cheap-tier subagent** returning a distilled caveman answer — never the main session.
-- **Workhorse (default)** — orchestration loop, verification, dev work, filing/grooming/recon: Sonnet 4.6.
-- **Premium (operator-gated)** — hard cross-cutting reasoning only, never self-escalated: Opus 4.8.
+- **Cheap / mechanical** (log scans, repo-wide searches, long listings, parsing a large command output) — Haiku 5.5 or each platform's cheapest native model (Copilot MAI Code 2 Flash, Cursor Composer 2.5), **offloaded to a cheap-tier subagent** returning a distilled caveman answer. Run one-line commands with short output (`ls`, `git status`) directly.
+- **Workhorse (default)** — orchestration loop, verification, dev work, filing/grooming/recon: Sonnet 5.6.
+- **Premium (operator-gated)** — hard cross-cutting reasoning only, never self-escalated: Opus 5.6.
 
 Substitutes are acceptable only if they match context window (≈200K+, or 1M-class where needed) and reasoning tier — except the mechanical tier, which uses each platform's cheapest native model. State the substitution and why in the artifact.
 
 ## Conventions
 
 - Write artifact bodies in plain, tool-neutral language; don't assume a specific local environment.
-- Keep frontmatter `description` action-oriented and specific — tools use it to decide when to trigger.
-- Validate by structure (valid frontmatter, required keys, unique name); there is no test suite.
-- **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode to conserve tokens across the high-volume loop, but write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.
+- Keep frontmatter `description` action-oriented and specific — tools use it to decide when to trigger. Keep it under 500 characters: every session loads all of them.
+- Skills follow the [Agent Skills specification](https://agentskills.io/specification); `make test` checks each one. Keep `SKILL.md` under 500 lines and 5,000 tokens: put detail that only some runs need in `references/`, and say in `SKILL.md` when to read it.
+- Validate by structure (valid frontmatter, required keys, unique name). A script that ships inside a skill gets tests in `tests/` (`make test`).
+- **Specs have one format:** anything that writes, cites or checks a requirement spec follows the `writing-specs` skill. Don't restate its rules or invent a second format. `figma-specs` snapshots are data and keep their own layout.
+- **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode between agents and in loop ticks to conserve tokens, write the final report to the operator in plain, short sentences, and write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

@@ -1,6 +1,6 @@
 ---
 name: jira-issue-filing
-description: "File and triage Jira issues that AI sub-agents can implement without asking a single follow-up question — the six-section groomed-issue format (verified file:line evidence, literal acceptance criteria, traceability hint) in the issue description, the filing-time issue-type/Priority/label taxonomy, duplicate and cross-reference etiquette between concurrent operators, follow-up filing instead of scope creep, and the recon protocol that classifies stub issues into ready-to-dispatch / needs-spec-input / blocked via a sandboxed cheap-model decision tree with a machine-parseable output contract. Use whenever you are about to file, draft, groom, split, enrich, or triage a Jira issue or a batch of them — when an operator reports a bug or pastes an error, when a feature request needs to become trackable work, when you discover adjacent work mid-task that must become a follow-up issue rather than scope creep, or when an issue queue needs triage before dispatch — even if the user just says \"file this\", \"make a ticket\", or \"write that up\"."
+description: "Write and triage Jira issues that an agent can build without follow-up questions: the six-section format, issue type, Priority and labels, duplicate checks, follow-up issues, and sorting stubs into ready-to-dispatch, needs-spec-input or blocked. Use when filing, drafting, splitting, enriching or triaging Jira issues, when a bug report or pasted error needs a Jira ticket, or when you find adjacent work mid-task in a Jira project. For GitHub, use gh-issue-filing."
 ---
 
 # Filing Jira Issues That Agents Can Ship
@@ -38,16 +38,16 @@ to them by placeholder; example values are illustrations, not requirements.
 | `<security-label>` | flag for authn/authz/data-isolation/OWASP-class issues | `security` |
 | `<lane-labels>` | shared-surface vs isolated work (hyphenated; no spaces) | `lane-plumbing`, `lane-leaf` |
 | `<component-labels>` | component/subsystem label or Component | `subsystem-auth` |
-| `<triage-labels>` | terminal triage states, label fallback when workflow is locked | `triage-ready-to-dispatch`, `triage-needs-spec-input`, `triage-blocked` |
+| `<triage-labels>` | terminal triage states, label fallback when workflow is locked | `ready-to-dispatch`, `needs-spec-input`, `blocked` |
 | `<claim-label>` / `<hold-label>` | active-work lock (jira-issue-locking) / operator hold (jira-issue-fields); neither applied at filing | `agent-claimed` / `do-not-dispatch` |
 | `<breaking-change-labels>` | CI breaking-change acknowledgment gates, if any | `db-breaking-change-acknowledged` / `api-breaking-change-acknowledged` |
-| `<traceability-scheme>` | requirement-ID format + doc location, if formal traceability exists | `REQ-<PREFIX>-<N>` in `docs/specs/` |
+| `<traceability-scheme>` | requirement-ID format + doc location, if formal traceability exists | writing-specs IDs: requirement `FEAT-LOAN-001.R1`, scenario `FEAT-LOAN-001.R1.S1`, in `specs/` |
 | `<shared-surfaces>` | enumerated contention-prone files defining the plumbing lane | DB schema, new migrations, API schema, design tokens, shared-types package, root manifest/lockfile |
 | `<crown-jewel-invariant>` | hardest invariant; mentioning it auto-escalates to Highest | "tenant isolation" |
 | `<subsystem-tiers>` | security-critical (auto-Highest) / core (partial → High) / deferred (auto-stall without logged decisions) | auth/payments vs core feature modules vs deferred/experimental areas… |
-| `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/specs/_subsystems/` |
+| `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/decisions/` |
 | `<design-source>` | UI source of truth a UI spec must anchor to | `design-system/` folder |
-| `<cheap-model>` / `<default-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
+| `<cheap-model>` / `<workhorse-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
 
 Projects whose workflow cannot be customized use the `<triage-labels>` fallback
 instead of dedicated statuses — be explicit which you use. Projects without
@@ -61,8 +61,8 @@ paraphrase.
 ## Core principle: the issue body IS the spec
 
 Dispatch briefs point at the issue description; they never paraphrase it —
-paraphrases go stale the moment the issue is edited, and stale paraphrases have
-caused shipped rework. So the description must clear this bar: **a sub-agent can
+paraphrases go stale the moment the issue is edited, and the agent then builds the
+old version. So the description must clear this bar: **a sub-agent can
 pick the issue up and ship a PR without asking the operator anything**. Every
 skipped section becomes a clarifying-question round-trip; every round-trip is a
 lost dispatch cycle. Keep design debate OUT of the description — agents treat
@@ -135,12 +135,29 @@ Example:
 - [ ] Tests cover all 4 transition directions (forward + backward).
 ```
 
+**When a spec covers the work** (writing-specs format), cite its scenarios
+instead of restating their steps. The spec holds the behavior; the issue says
+which part to build now. Add ordinary items only for what no scenario covers.
+
+```
+Example:
+- [ ] FEAT-LOAN-001.R1.S1 passes: nobody is waiting, so the loan is renewed.
+- [ ] FEAT-LOAN-001.R1.S3 passes: someone is waiting, so it is refused.
+- [ ] Each test names the scenario it proves.
+```
+
+Check the state of every scenario you cite. `settled` is ready to build. An
+`assumed` one needs an `**Operator: confirm <X>**` line. A `problem` one means
+the issue is not dispatchable yet: file it as `<jira-needs-input-status>`. No spec for this work?
+Write the checklist as above; don't invent an ID.
+
 ### 6. Traceability hint
 
 Three-way, pick one:
 
 - **Refines an existing requirement** — name its `<traceability-scheme>` ID.
-- **Proposes a new requirement** — candidate ID + suggested wording.
+- **Proposes a new requirement** — the spec it belongs in + suggested wording. The
+  ID is final only when the spec change merges (writing-specs).
 - **No requirement needed** — say so explicitly for pure chore/CI work.
 
 The explicit "none needed" option exists so agents never stall hunting for
@@ -220,178 +237,21 @@ pointers).
   operator phrasing ("update X") during a diagnostic session means "file an
   issue specifying X" unless implementation is explicitly delegated.
 
-## Filing anti-patterns (each named because it happened)
-
-- "X is broken" with no code refs or screenshots — forces twenty questions.
-- Design debate in the description — becomes accidental requirements; use comments.
-- One issue spanning many themes — throttles the whole merge pipeline.
-- The same issue filed under multiple issue types "hoping one matches".
-- Claiming (`<claim-label>` or assignee) at file time — see above.
-
----
-
-# Recon: triaging stub issues into dispatchable work
+## Recon: triaging stub issues into dispatchable work
 
 Not every issue arrives at the grooming bar. Recon is the cheap, sandboxed
-classification pass that moves a stub to exactly one terminal triage state.
-
-## The status-encoded triage state machine
-
-An issue is **untriaged** when it carries a `<component-labels>` label but sits
-in none of the terminal triage states. One recon pass moves it to exactly one
-terminal state — prefer the Jira **workflow status** (`<jira-ready-status>` /
-`<jira-needs-input-status>` / `<jira-blocked-status>`); fall back to the
-`<triage-labels>` labels for projects whose workflow can't be customized. Be
-explicit which you use:
-
-| Terminal state | Mandatory companions | Must NOT have |
-|---|---|---|
-| `<jira-ready-status>` / `triage-ready-to-dispatch` | lane label + Priority value | — |
-| `<jira-needs-input-status>` / `triage-needs-spec-input` | a multiple-choice question comment | lane label or Priority |
-| `<jira-blocked-status>` / `triage-blocked` | a comment naming the dependency | the ready status/label |
-
-Encoding state in status (or labels) makes the queue queryable with one
-`searchJiraIssuesUsingJql` call and readable by multiple operators without
-shared memory. The companion requirements make partial classification
-*detectable*: a terminal state missing its companions is corrupted state, and a
-needs-input issue carrying lane/Priority gets picked up by careless filters as
-if ready. The dispatch filter selects only the ready state — but status and
-labels go stale (in one observed case the ready state persisted after another
-operator claimed, double-locking four issues), so verify the assignee field is
-empty (`assignee is EMPTY`) immediately before locking; see jira-issue-locking. The
-ready bar is the filing grooming bar: the description alone lets an agent ship
-with zero round-trips.
-
-## Why recon runs on `<cheap-model>` — and when it must not
-
-Cheap models ship subtle errors on open-ended work; they are safe only when
-the blast radius is capped and the task is mechanical. Recon qualifies only
-while all three properties hold:
-
-1. Tool access hard-restricted: read-only repo access plus label/comment
-   mutations on a single issue.
-2. Decision tree concrete and short (five rules, stop at first match).
-3. Output is a single contract line validatable at a glance.
-
-If a recon brief violates any property — e.g. it also asks the agent to
-rewrite the issue description — escalate that dispatch to `<default-model>`.
-
-## Sandbox: allowed and forbidden operations
-
-Allowed:
-
-```text
-getJiraIssue PROJ-123                         # title, description, labels, status, comments
-searchJiraIssuesUsingJql "project = <jira-project-key> AND ..."   # open issues / dedupe
-git grep …   # plus git log — read-only repo queries
-gh pr list --state open --search "PROJ-123"   # GitHub PRs cross-referencing the key
-editJiraIssue PROJ-123  (add/remove label only, this issue)
-addCommentToJiraIssue PROJ-123 "…"
-transitionJiraIssue PROJ-123 → terminal triage status  (this issue only)
-```
-
-Forbidden — on attempting any of these, stop and emit `RECON-ERROR: <what was
-attempted>`; silent recovery hides sandbox escapes from the orchestrator:
-
-- Edit or Write any repo file.
-- Create issues or PRs; transition this issue to Done or any other issue at all.
-- Mutate any other issue or any PR.
-- Add or remove the assignee — assignment is the lock-time ownership signal
-  owned exclusively by the orchestrator (set by accountId via
-  `lookupJiraAccountId`; see jira-issue-locking); a recon agent setting one forges a
-  claim that other operators will honor.
-
-## The decision tree — apply in order, stop at first match
-
-Ordering encodes precedence: an ambiguous spec stalls *before* lane/Priority
-effort is spent; lane must be known *before* the lane-contention check; and
-Priority is computed only for issues that will actually dispatch.
-Stop-at-first-match keeps the task inside a cheap model's reliability envelope.
-
-1. **SPEC-CLARITY → needs-spec-input** if: hedge words ("appropriate",
-   "reasonable", "intuitive", "complex", "robust") without measurable detail —
-   these read as requirements but are undecided design, and dispatching them
-   produces guess-driven implementations; OR an undecided reference (e.g.
-   "configure webhook" without destination/format/auth); OR a deferred-tier
-   subsystem with no decision logged in `<decision-records>`; OR a recorded
-   code/spec deviation with no resolution; OR a UI requirement with no anchor
-   in `<design-source>`.
-2. **LANE** → plumbing if likely-touched files include any `<shared-surfaces>`
-   (purely additive changes, e.g. a new enum value, count as leaf). Use two
-   evidence sources: the issue's Affected-code/Files metadata AND `git grep`
-   for the requirement ID and adjacent identifiers — listed metadata goes
-   stale, and grep alone misses planned-but-unwritten files. Else leaf.
-3. **BLOCK → blocked** if: the description says `Depends on PROJ-123` and
-   PROJ-123 is not Done; OR the spec references another requirement mapping to
-   an open issue (chase ONE transitive hop only — deeper chains blow the token
-   budget and rarely change the verdict); OR it is plumbing-lane while another
-   plumbing PR in flight touches the same file — parallel shared-surface PRs
-   (schema, migrations, tokens) reliably collide on merge.
-4. **PRIORITY** (only if reached): Highest if the subsystem is security-critical
-   per `<subsystem-tiers>` OR the text mentions `<crown-jewel-invariant>` OR
-   it is a bug with severity high/critical. High if partially implemented AND in
-   a core-tier subsystem. Medium otherwise.
-5. **CLEAR** → move to `<jira-ready-status>` (or add `triage-ready-to-dispatch`).
-   Done.
-
-## Spec-stall comments are multiple-choice, never open-ended
-
-Open-ended questions push spec-writing back onto the operator and stall the
-queue indefinitely; multiple-choice with a write-in turns the reply into a
-one-token unblock that recon mechanically consumes on re-run. One comment
-(`addCommentToJiraIssue`):
-
-```markdown
-**Recon stalled — 1 question for you:**
-
-The spec says: > <quoted line, verbatim>
-
-The agent would need to choose between:
-- (a) <option a — concrete description>
-- (b) <option b — concrete description>
-- (c) <neither — describe what you want>
-
-Reply with `(a)` / `(b)` / `(c) <your answer>`. The orchestrator will re-run
-recon and dispatch.
-```
-
-Then move to `<jira-needs-input-status>` (or add `triage-needs-spec-input`) and
-STOP — no lane label or Priority.
-
-## Output contract and orchestrator validation
-
-The recon agent ends with exactly one line:
-
-```
-RECON OK PROJ-123: ready-to-dispatch lane:<L> priority:<P>
-RECON OK PROJ-123: needs-spec-input
-RECON OK PROJ-123: blocked (PROJ-<dep>)
-RECON-ERROR: <message>
-```
-
-Validate this line against the state actually set (`getJiraIssue PROJ-123` —
-status + labels) — agents can report `RECON OK` without performing the
-mutations.
-
-## Budgets and fan-out
-
-- **Token budget: 5K output per issue — hard.** If exceeding, emit
-  `RECON-ERROR: token budget exceeded`; never silently truncate — a truncated
-  classification looks like a verdict but is not one.
-- **Wall clock: ≤ 60s per issue — soft.** Overrunning is not a failure, just a
-  signal the brief needs tightening. Do not conflate the two.
-- **Fan-out:** one issue per dispatch (mutation surface matches the sandbox);
-  up to 5 in parallel per round, in one message per dispatching-subagents —
-  the cap bounds status/label churn and the orchestrator's validation load.
-
-## Recon brief template
-
-Copy `references/recon-brief.md` verbatim at dispatch time, filling `<>`
-placeholders — paraphrased briefs drift; an identical template makes
-cheap-model fan-out safe and results comparable.
+classification pass that moves a stub to exactly one terminal triage state:
+ready to dispatch, needs spec input, or blocked. Read
+[`references/recon.md`](references/recon.md) before you triage a stub, dispatch
+a recon agent, set or trust a triage state, or check a `RECON OK` line. It holds the
+state machine, the sandbox, the five-rule decision tree, the question format,
+the output contract and the budgets. Brief each recon agent with
+[`references/recon-brief.md`](references/recon-brief.md), copied verbatim.
 
 ## Token discipline: caveman working, humanizer for the story
 
 Your recon, triage, and coordination chatter runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for that working output to conserve tokens, keeping all machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, the `RECON OK` / `RECON-ERROR` contract, `file:line` refs, code blocks).
 
-But the issue/ticket body IS the story — the durable artifact a human reads and an agent implements from. NEVER write it in caveman. Draft it in full natural prose, then run it through the `humanizer` skill before filing so it reads human-written, not AI-generated (it strips inflated phrasing, rule-of-three, em-dash overuse, vague attributions, and filler). Humanize the Symptom and Desired-behaviour narrative; leave the verified `file:line` evidence, the acceptance-criteria checklist, and the labels/fields exactly as specified — precision there beats prose.
+Write the final report to the operator in plain, short sentences.
+
+The issue/ticket body IS the story — the durable artifact a human reads and an agent implements from. Don't write it in caveman. Draft it in full natural prose, then run it through the `humanizer` skill before filing so it reads human-written, not AI-generated (it strips inflated phrasing, rule-of-three, em-dash overuse, vague attributions, and filler). Humanize the Symptom and Desired-behaviour narrative; leave the verified `file:line` evidence, the acceptance-criteria checklist, and the labels/fields exactly as specified — precision there beats prose.

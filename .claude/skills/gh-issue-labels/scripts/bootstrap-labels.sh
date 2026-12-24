@@ -25,6 +25,8 @@
 
 set -euo pipefail
 
+[ "${1:-}" = "--help" ] && set -- -h
+
 REPO_ARGS=()
 while getopts ":R:h" opt; do
   case "$opt" in
@@ -77,18 +79,20 @@ create_label "agent-model:${WORKHORSE}" "1d76db" \
 
 for model in "${MODELS[@]:1}"; do
   create_label "agent-model:${model}" "5319e7" \
-    "Operator authorization: dispatch this issue on ${model} (counts as explicit operator instruction)"
+    "Operator authorization: dispatch this issue on ${model} (explicit operator instruction)"
 done
 
-# --- agent-effort:* — effort directive carried in the dispatch prompt ---------
+# --- agent-effort:* — effort level for the dispatched agent ---------------
 create_label "agent-effort:low" "c2e0c6" \
-  "Quick mechanical change — dispatch brief says keep it minimal"
+  "Quick mechanical change — dispatch at low effort"
 create_label "agent-effort:medium" "bfd4f2" \
-  "Normal multi-step work — standard dispatch brief"
+  "Normal multi-step work — dispatch at medium effort"
 create_label "agent-effort:high" "f9d0c4" \
-  "Careful multi-step work — brief requires verifying each acceptance criterion"
+  "Careful multi-step work — dispatch at high effort"
+create_label "agent-effort:xhigh" "e99695" \
+  "Very careful work — dispatch at xhigh effort"
 create_label "agent-effort:max" "d93f0b" \
-  "Maximum thoroughness — brief says be exhaustive, no shortcuts"
+  "Maximum thoroughness — dispatch at max effort"
 
 # --- lifecycle / coordination ---------------------------------------------------
 create_label "agent-claimed" "fbca04" \
@@ -96,7 +100,7 @@ create_label "agent-claimed" "fbca04" \
 create_label "do-not-dispatch" "b60205" \
   "Operator hold — never claim, dispatch, or implement; only the operator removes this"
 create_label "do-not-rebase" "d4c5f9" \
-  "PR opt-out from auto-rebase automation (opt-in; only if the repo runs one) — apply ONLY after a rebase cancels CI, never proactively; remove before merge window"
+  "Auto-rebase opt-out — apply only after a rebase cancels CI; remove before the merge window"
 create_label "ready-to-dispatch" "0e8a16" \
   "Advisory: groomed and dispatchable. NOT authoritative — re-verify assignees are empty before locking"
 

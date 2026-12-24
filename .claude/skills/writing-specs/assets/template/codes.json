@@ -1,0 +1,8 @@
+{
+  "types": {
+    "TYPE": "[What kind of thing this is, in one line]"
+  },
+  "areas": {
+    "AREA": "[Which part of the product or business this is, in one line]"
+  }
+}

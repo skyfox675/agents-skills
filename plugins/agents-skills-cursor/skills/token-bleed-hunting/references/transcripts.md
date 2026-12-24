@@ -68,6 +68,21 @@ Output (abridged):
 
 Files are numbered in output, `s1…sN` for sessions and `a1…aN` for subagent files, never named by id.
 
+## What confirms each class
+
+| Class | Confirm in transcripts |
+|---|---|
+| **Cache-busting** | What changed in the prefix between turns: a model or effort switch mid-session, an MCP server connecting late, a tool denied mid-session, a hook or instruction injecting volatile text (timestamps, live status dumps) |
+| **Idle-gap re-writes** | Turn timestamps show long pauses before full re-writes |
+| **Always-loaded bloat** | Size of the `CLAUDE.md`/`AGENTS.md` chain, tool count, skill and agent description lengths, MCP servers loaded |
+| **Unbounded tool output** | Which commands or reads return the bulk: full test logs, lockfiles, generated or vendored files, minified bundles |
+| **Model-tier mismatch** | The work really is mechanical (lookups, listing, fixed-command-and-parse) |
+| **Retry and permission churn** | A hook failing on every call, an instruction naming a path or command that no longer exists, a read-only command re-prompted every session |
+| **Compaction thrash** | Long-running loops that keep raw logs in the main thread, then re-read after compacting |
+| **Subagent overspawn** | Several subagents each loading the same files to answer overlapping questions |
+| **Redundant re-reads** | The same large file read many times in one session |
+| **Verbose output** | Whole files echoed back, long recaps, repeated plans |
+
 ## From signal to mechanism
 
 | Parser signal | What to look at next (by asking the subagent for counts, not content) |
