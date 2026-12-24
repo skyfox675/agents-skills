@@ -332,11 +332,11 @@ The guard and the session titles are hooks and need `python3`. They come with th
 | `deploy-watcher` | workhorse | `/loop` deploy lane | Keeps the integration deploy green by fixing forward. Re-runs transients, opens fix PRs for real breaks, hands them to the PR lanes. |
 | `ci-speed-hunter` | premium | `/loop` CI-speed lane | Mines CI timing and cuts wall-clock latency without losing coverage. |
 | `ci-flake-hunter` | premium | `/loop` CI-flake lane | Root-causes flaky jobs and fixes them forward. Never masks. |
-| `token-bleed-hunter` | workhorse | `/loop` token lane | Finds token bleed in agent sessions from OTel and transcripts, fixes it in harness config, and verifies the saving after merge. |
+| `token-bleed-hunter` | premium | `/loop` token lane | Finds token bleed in agent sessions from OTel and transcripts, fixes it in harness config, and verifies the saving after merge. |
 | `branch-ff` | cheap | `/loop` fast-forward lane | Keeps the primary checkout current with `pull --ff-only`. Alerts, never clobbers. |
 | `diagnostician` | workhorse | `use-aws`, `use-chrome`, recon | Read-only AWS and browser repro that returns evidence. |
 | `verifier` | workhorse | dispatch, recon, spelunking | Verify-then-trust gate. Trusts no claim unchecked. |
-| `spelunker` | workhorse | `/spelunking-init-spec` | Maps one domain of a codebase into specs. |
+| `spelunker` | premium | `/spelunking-init-spec` | Maps one domain of a codebase into specs. |
 | `design-mapper` | workhorse | `/figma-init-spec` | Maps one Figma domain into drift-resistant design specs. |
 
 ## MCPs and external tools
