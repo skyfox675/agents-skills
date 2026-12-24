@@ -1,0 +1,12 @@
+[
+  {"query": "I want one place to ask for things in this repo and hear back when they're done.", "should_trigger": true, "expected": "request-intake", "note": "The single contact, in the user's words."},
+  {"query": "Two things: renewals fail for overdue loans, and I'd like members to get a reminder. Get both going.", "should_trigger": true, "expected": "request-intake", "note": "Several requests of different kinds, to be routed and followed."},
+  {"query": "Here's our spec for reservations. Get it into the repo and built.", "should_trigger": true, "expected": "request-intake", "note": "Spec intake through to the backlog."},
+  {"query": "How is the reminder feature I asked for coming along?", "should_trigger": true, "expected": "request-intake", "note": "Progress on a request."},
+
+  {"query": "File a GitHub issue: the export button does nothing on Safari.", "should_trigger": false, "expected": "gh-issue-filing", "note": "One issue, filed directly."},
+  {"query": "Write a spec for loan renewals.", "should_trigger": false, "expected": "writing-specs", "note": "Writing the spec itself."},
+  {"query": "Groom issue 530.", "should_trigger": false, "expected": "grooming-issues", "note": "One step of the pipeline, asked for by name."},
+  {"query": "Which lanes are running?", "should_trigger": false, "expected": "directing-lanes", "note": "Lane management."},
+  {"query": "Fix the off-by-one in the renewal date.", "should_trigger": false, "expected": null, "note": "A direct edit in the user's own session."}
+]

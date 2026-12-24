@@ -61,7 +61,7 @@ Never pass a lane a permission mode, and never turn permission checks off to get
 
 ## Watch
 
-Only if the operator chose it. Create one schedule with `CronCreate`: every 30 minutes, with the prompt `check <the lanes you started>`. The prompt carries the list, so it survives a compacted context. Look at `CronList` first and never create a second one.
+Only if the operator chose it. Create one schedule with `CronCreate`: every 30 minutes, with the prompt `check lanes: <the lanes you started>`. If you also follow requests for the user (the `request-intake` skill), they go in the same prompt. The prompt carries the list, so it survives a compacted context. Look at `CronList` first and never keep two: to change the prompt, delete the schedule and create it again.
 
 At each check, run `status` and act on the lanes in the prompt:
 
@@ -76,6 +76,6 @@ When every lane is running, answer with one line. `spec-init` ends when it is do
 
 ## Stop
 
-Stop only what the operator names; "all" means every lane that `status` shows. A stopped `pr-dispatcher` leaves the issues it was building claimed and unfinished, so say that and ask before you stop it. When no lanes are left to watch, delete the schedule with `CronDelete`.
+Stop only what the operator names; "all" means every lane that `status` shows. A stopped `pr-dispatcher` leaves the issues it was building claimed and unfinished, so say that and ask before you stop it. When nothing is left to watch, delete the schedule with `CronDelete`.
 
 Closing your session ends the watching, not the lanes. Shutting the computer down ends both: start the lanes again afterwards.

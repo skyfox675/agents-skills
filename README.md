@@ -251,6 +251,7 @@ These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so
 | `ci-speed-hunting` · `ci-flake-hunting` | Continuous CI lanes. One mines timing to cut wall-clock latency without losing coverage. The other root-causes flakes and fixes them forward. Both exist to raise merge-queue throughput. |
 | `token-bleed-hunting` | Continuous token-efficiency lane. Mines OpenTelemetry metrics and session transcripts for tokens agent sessions waste, then fixes the cause in the repo's harness config, never by cutting capability. Every fix records a baseline, and a later tick checks that the saving actually showed up. |
 | `fast-forwarding-branches` | Keeps the primary checkout fast-forwarded on a loop, so every worktree an agent cuts starts from a current base. When the pull is blocked it alerts and changes nothing. |
+| `request-intake` | How `dev-director` takes any request, passes it to the right sub-agent, brings back questions and answers, and follows it until it's merged. Only routes. Claude Code only. |
 | `directing-lanes` | How `dev-director` starts the lanes as background sessions, checks on them and stops them. Has a script that never starts a lane twice. Claude Code only. |
 | `orchestrating-slots` | The N-slot loop that keeps a fixed number of agents working the queue. |
 | `gh-issue-filing` · `jira-issue-filing` | How to write a ticket an agent can build without asking a single follow-up question. |
@@ -279,7 +280,7 @@ The helper skills below point at tools maintained elsewhere. You install them in
 
 These are the workers the commands spawn, plus the single-lane watchers and CI hunters you run continuously with `/loop`. Each one runs on the cheapest model that fits, which is how heavy work stays cheap. The canonical agents live in `.claude/agents/`. Running `make sync-agents` generates the Cursor (`.cursor/agents/`), Copilot (`.github/agents/`), Kiro (`.kiro/agents/`), OpenCode (`.opencode/agents/`), and Codex (`.codex/agents/`) copies, so every supported tool gets them.
 
-To start several lanes at once, use [`dev-director`](#start-the-lanes-with-dev-director). To run one lane yourself, give it a session of its own:
+To ask for work in plain words, or to start several lanes at once, use [`dev-director`](#one-contact-for-everything-dev-director). To run one lane yourself, give it a session of its own:
 
 ```text
 claude --agent pr-checks --effort high --autocompact 200k
@@ -317,22 +318,35 @@ To change an interval, edit `initialPrompt` in the agent's file. Don't type a se
 | `implementer` | also `git reset --hard` and `git rebase -i` |
 | `deploy-watcher` | also `git revert` |
 | `branch-ff` | anything but a fast-forward |
+| `dev-director` | commits, pushes, new issues and PRs, merging |
 | `reviewer` | approving a PR, commits, pushes, and writes outside its own notes |
 | `diagnostician` | AWS calls that change something or read a secret, commits, pushes, new PRs |
 
 The guard and the session titles are hooks and need `python3`. They come with the plugin, and with the `.claude/` folder if you copy that into a project, where they run once you have trusted the folder. If you copy agents to `~/.claude/agents/` instead, copy the scripts to `~/.claude/hooks/` and change the paths in each agent's `hooks` field.
 
-#### Start the lanes with dev-director
+#### One contact for everything: dev-director
 
 ```text
 claude --agent dev-director --effort medium
 ```
 
-It asks which lanes you want and starts each one, with the flags above, as its own [background session](https://code.claude.com/docs/en/agent-view). From the plugin, run `claude --agent agents-skills:dev-director --effort medium start`.
+From the plugin, run `claude --agent agents-skills:dev-director --effort medium start`. Then tell it what you want, in your own words. It only routes: sub-agents and lanes do the work, and it brings back their questions, answers and news.
+
+| You bring | What happens |
+|---|---|
+| a question | a sub-agent reads the code and you get the answer, with where it is in the code |
+| a bug | a sub-agent traces it and files an issue that is ready to build |
+| a feature | you get the questions that matter, then ready issues; with a spec first if the repo has specs |
+| a spec | a sub-agent turns it into the repo's format in a draft PR. Your yes in the chat releases it, and its issues follow |
+| an existing issue, a stuck PR, a broken environment | it goes to the agent or lane that handles it |
+
+Once an issue is in the backlog, the lanes take over: `pr-dispatcher` has it built, and the PR lanes get it merged.
+
+**The lanes.** The director asks which ones you want and starts each, with the flags above, as its own [background session](https://code.claude.com/docs/en/agent-view).
 
 - **PR lanes, on by default:** `pr-dispatcher`, `pr-checks`, `pr-comments`, `pr-cleanup` and `branch-ff` (every 15 minutes).
 - **Extra lanes, if you pick them:** `ci-flake-hunter`, `ci-speed-hunter`, `token-bleed-hunter` (once a day) and a daily `/spelunking-refresh-spec`. If the repo has no specs yet, it runs `/spelunking-init-spec` once instead. These run on Opus at `xhigh` and cost the most.
-- **Watching, if you want it:** every 30 minutes it restarts a lane that died and tells you when one needs you.
+- **Watching, if you want it:** every 30 minutes it restarts a lane that died, tells you when one needs you, and reports news on your requests.
 
 `claude agents` lists the lanes and `claude attach <id>` opens one. Ask the director for `status`, or tell it to `stop` a lane or all of them. The lanes keep running when you close the director, and stop when the computer shuts down. They start in your own permission mode, so a lane that needs an approval waits for you.
 
@@ -345,7 +359,7 @@ In a background session, Claude Code keeps file edits out of your main checkout.
 | `reviewer` | workhorse | `/dispatch`, pre-merge | Adversarial diff review, tagged by severity. |
 | `implementer` | workhorse | `/dispatch` dev slots | Builds one issue, writes tests, opens a PR. |
 | `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, and refills the slot as soon as the PR opens. Run it with `pr-checks` and `pr-comments`, which take the PR from there. |
-| `dev-director` | premium | the lanes | Asks which lanes to run, starts each in its own background session, and can check on them. Claude Code only. |
+| `dev-director` | premium | you | Your one contact for a repo. Routes questions, bugs, features and specs to the right sub-agent, reports back, and runs the lanes. Never codes. Claude Code only. |
 | `pr-rescuer` | workhorse | `/rescue` | Unsticks stuck PRs and red CI. |
 | `pr-comments` | workhorse | `/loop` review lane | Drives bot and human review threads to resolved, then arms auto-merge. |
 | `pr-checks` | workhorse | `/loop` CI lane | Keeps checks green and the merge queue healthy. Head-green is not queue-green. |

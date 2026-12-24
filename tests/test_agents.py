@@ -138,6 +138,12 @@ class AgentTools(unittest.TestCase):
         if re.search(r"\bload(ing)?\b", body, re.I) or "`humanizer`" in body:
             self.assertIn("Skill", tools)
 
+    def test_the_director_can_only_route(self):
+        tools = re.search(r"^tools: (.*)$", source("dev-director"), re.M).group(1).split(", ")
+        self.assertEqual({"Edit", "Write", "NotebookEdit"} & set(tools), set())
+        self.assertLessEqual({"Agent", "SendMessage", "AskUserQuestion"}, set(tools))
+        self.assertIn("dev-director", guard.ROUTERS)
+
     @for_each_agent
     def test_named_operating_skills_exist(self, name, fields, tools, body):
         for skill in re.findall(r"\b(?:load(?:ing)?|follow|is) the `([a-z0-9-]+)` skill", body, re.I):
