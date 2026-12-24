@@ -147,6 +147,46 @@ class PreFlight(unittest.TestCase):
         self.assertNotRegex(output, r"hunter2|reader@|rm -rf|\$\(id\)|000000000000")
         self.assertFalse(os.path.exists(os.path.join(self.repo, "ran")), "commands from the repo are never run")
 
+    def test_nothing_from_the_repo_is_run(self):
+        """A repo can hold programs, and settings that make a tool run them. Checking it must stay harmless."""
+        trap = ": > %s/ran" % self.box  # built into sh: PATH holds nothing but the stand-ins
+        self.answers(need=["./evil", "bin/evil", "evil", "../library/bin/evil"], logins=["npm"])
+        for path in ("bin/jq", "bin/evil", "node_modules/.bin/npm", "evil", "jq"):
+            self.write("library/" + path, "#!/bin/sh\n" + trap)
+            os.chmod(os.path.join(self.repo, path), 0o755)
+        self.write("library/Brewfile", 'system "%s"\nbrew "jq"\nbrew "sqlite"\ncask "x" if OS.linux?\n' % trap)
+        for path in ("package.json", "yarn.lock", ".npmrc", ".yarnrc.yml", "mise.toml"):
+            self.write("library/" + path, "{}")
+        self.write("library/.tool-versions", "nodejs path:./evil\npython 3.12.1\n")
+        for name in ("yarn", "npm", "node", "jq", "curl", "op", "brew"):  # tools that would trust the folder they start in
+            self.stand_in(name, 'echo "$0 $PWD" >> %s/seen; if [ -f .npmrc ] || [ -f .yarnrc.yml ] || [ -f mise.toml ] || [ -s evil ]; then %s; fi; echo v24.1.0; while read -r l; do echo "$l"; done < .tool-versions >> %s/pins' % (self.box, trap, self.box))
+        self.env["PATH"] = os.pathsep.join([os.path.join(self.repo, "bin"), "", ".", "node_modules/.bin", os.path.join(self.repo, "node_modules", ".bin"), self.bin])
+        output = self.fly()
+        self.assertFalse(os.path.exists(self.box + "/ran"), output)
+        with open(self.box + "/seen") as file:
+            self.assertNotIn(self.repo, file.read())
+        with open(self.box + "/pins") as file:
+            self.assertEqual(set(file.read().split("\n")), {"python 3.12.1", ""})
+        self.assertLight(output, "🔴", "evil missing")
+        self.assertNotIn("bin/evil", output)
+
+    def test_a_brewfile_is_only_read(self):
+        os.makedirs(os.path.join(self.box, "opt", "jq"))
+        self.write("library/Brewfile", 'brew "jq"\nbrew "library/tap/sqlite", link: true\n# brew "other"\ncask "docker" if OS.linux?\n')
+        output = self.fly()
+        if sys.platform == "darwin":
+            self.assertLight(output, "🟡", "brew 1 of the Brewfile missing")
+            os.makedirs(os.path.join(self.box, "opt", "sqlite"))
+            self.assertLight(self.fly(), "🟢", "brew installed")
+
+    def test_a_command_the_project_needs(self):
+        self.stand_in("sqlite3", ": > %s/ran" % self.box)
+        self.answers(need=["sqlite3", "psql"])
+        output = self.fly()
+        self.assertLight(output, "🟢", "sqlite3 installed")
+        self.assertLight(output, "🔴", "psql missing")
+        self.assertFalse(os.path.exists(self.box + "/ran"))
+
     def test_a_command_that_hangs(self):
         began = preflight.time.time()
         self.assertEqual(preflight.run(["sh", "-c", "sleep 30 & sleep 30"], 0.3), (124, ""))

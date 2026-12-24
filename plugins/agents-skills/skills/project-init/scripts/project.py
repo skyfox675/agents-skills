@@ -33,13 +33,19 @@ def read(path):
         return file.read()
 
 
+def inside(folder, path):
+    """The real path, or a stop if a link leads out of the repo."""
+    real = os.path.realpath(path)
+    return real if real.startswith(os.path.realpath(folder) + os.sep) else fail("%s is a link that leads out of this repo" % os.path.basename(path))
+
+
 def write(path, text):
     with open(path, "w", encoding="utf-8") as file:
         file.write(text)
 
 
 def saved(folder):
-    path = os.path.join(folder, FILE)
+    path = inside(folder, os.path.join(folder, FILE))
     if not os.path.exists(path):
         return {}
     try:
@@ -102,10 +108,10 @@ def instruction_files(folder):
     for name in ("AGENTS.md", "CLAUDE.md"):
         path = os.path.join(folder, name)
         if os.path.exists(path):
-            text = read(path)
+            text = read(inside(folder, path))
             if not (name == "CLAUDE.md" and found and re.search(r"^@(\./)?AGENTS\.md\s*$", text, re.M)):
-                found.setdefault(os.path.realpath(path), text)
-    return found or {os.path.join(folder, "CLAUDE.md"): ""}
+                found.setdefault(inside(folder, path), text)
+    return found or {inside(folder, os.path.join(folder, "CLAUDE.md")): ""}
 
 
 def with_block(text, new):

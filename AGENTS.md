@@ -39,7 +39,7 @@ Author content once (canonically under `.claude/`) and expose it to the other to
 - **OpenCode** — agents in `.opencode/agents/`, skills in `.opencode/skills/` (same Agent Skills format).
 - **OpenAI Codex** (CLI, IDE extension, ChatGPT desktop app) — reads this `AGENTS.md`; skills in `.agents/skills/`; custom agents in `.codex/agents/*.toml`; custom prompts from `~/.codex/prompts/` only. The project `.codex/` layer loads only once the project is trusted. ChatGPT web/mobile runs skills only (Codex plugin or per-skill upload).
 
-**Slash commands** don't share a home or format, so the canonical `.claude/commands/*.md` are mirrored per tool by `scripts/sync-commands.py` (`make sync-commands`; `make check-commands` for CI). Never hand-edit the mirrors — regenerate them. Filename = command name across all four:
+**Slash commands** don't share a home or format, so the canonical `.claude/commands/*.md` are mirrored per tool by `scripts/sync-commands.py` (`make sync-commands`; `make check-commands` for CI). Never hand-edit the mirrors — regenerate them. A command may share its name with a skill (`pre-flight`, `project-init`): in Claude Code the skill answers to `/<name>`, and `make build-plugin` leaves the command out of the Claude plugin, where it would hide the skill. Filename = command name across all four:
 
 - **Claude Code** — `.claude/commands/<name>.md` (frontmatter `description`/`argument-hint`/`allowed-tools`; `$ARGUMENTS`).
 - **Cursor** — `.cursor/commands/<name>.md` (plain markdown, no frontmatter; args = text after the command).

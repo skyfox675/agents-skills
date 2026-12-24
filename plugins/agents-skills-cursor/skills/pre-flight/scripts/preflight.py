@@ -5,9 +5,10 @@ Usage: preflight.py [--style color|panels|table] [--add 'panel|name|state|text|f
        preflight.py --found    print the tools that the repo's files show, per topic, as JSON
 
 It only looks. It installs nothing, logs in nowhere, reads no secret and prints no account name.
+It never runs anything that comes from the repo, so it is safe in a repo you don't know: see `outside`.
 States: ok, warn (works, with a gap), bad (agents will fail), off (not needed here).
 """
-import argparse, concurrent.futures, fnmatch, json, os, re, shlex, shutil, signal, subprocess, sys, time, unicodedata
+import argparse, concurrent.futures, fnmatch, json, os, re, shlex, shutil, signal, subprocess, sys, tempfile, time, unicodedata
 
 PANELS = ["CODE", "SHELL", "REPO", "ISSUES", "CI/CD", "CLOUD", "LOGINS", "SECRETS", "BROWSER", "CLAUDE"]
 STATES = ("ok", "warn", "bad", "off")
@@ -26,6 +27,7 @@ CODE = [
 STAND_INS = {"terraform": ["tofu"], "asdf": ["mise"], "python3": ["python"]}
 VERSION = {"go": ["version"], "java": ["-version"], "helm": ["version", "--short"], "terraform": ["version"]}
 PINS = {"node": [".nvmrc", ".node-version"], "python3": [".python-version"]}
+IN_REPO = ("gh", "claude")  # the only programs, besides git, that start in the repo. gh asks about it; claude starts no server you didn't approve
 
 # Tools that a project picks, by topic. An answer in .claude/project-tools.json counts more than what the files show.
 # (topic, name, files that show it, words in tracked files that show it)
@@ -81,14 +83,39 @@ BROWSERS = ["chrome-devtools", "playwright", "cypress"]  # Claude in Chrome is n
 ANSWERS = os.path.join(".claude", "project-tools.json")
 
 
-def run(command, wait=WAIT):
+def outside(repo, folder):
+    """Work from an empty folder, so that a tool can't pick up settings from the repo that make it run the repo's code
+    (.yarnrc.yml, .npmrc, rust-toolchain.toml, mise.toml). Of the repo's version pins only plain numbers come along."""
+    for name in PINS["node"] + PINS["python3"] + [".tool-versions"]:
+        path = os.path.join(repo.root, name)
+        if os.path.isfile(path):
+            with open(path, errors="replace") as file:
+                plain = [line.strip() for line in file.read(5000).split("\n") if re.fullmatch(r"([a-z][\w-]*\s+)?v?\d+(\.\d+)*\s*", line)]
+            with open(os.path.join(folder, name), "w") as file:
+                file.write("\n".join(plain) + "\n" if plain else "")
+    with open(os.path.join(folder, "package.json"), "w") as file:
+        file.write("{}")  # npm stops looking for a project here
+    os.chdir(folder)
+    os.environ.update(PWD=folder, YARN_IGNORE_PATH="1", COREPACK_ENABLE_AUTO_PIN="0")
+
+
+def own_programs(*folders):
+    """Drop the repo's folders from PATH, such as node_modules/.bin, and entries that depend on where you are."""
+    home = os.path.realpath(os.path.expanduser("~")) + os.sep
+    repos = [f for f in (os.path.realpath(f) + os.sep for f in folders) if not home.startswith(f)]
+    entries = [p for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p)]
+    os.environ["PATH"] = os.pathsep.join(p for p in entries if not (os.path.realpath(p) + os.sep).startswith(tuple(repos)))
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"  # Windows looks in the current folder first
+
+
+def run(command, wait=WAIT, folder=None):
     """Run a command without a shell and without any way to ask something. Returns (exit code, output)."""
     env = dict(os.environ, NO_COLOR="1", AWS_PAGER="", GH_PROMPT_DISABLED="1", GIT_TERMINAL_PROMPT="0",
                GIT_SSH_COMMAND="ssh -oBatchMode=yes -oConnectTimeout=5", CLOUDSDK_CORE_DISABLE_PROMPTS="1")
     words = command.split() if isinstance(command, str) else command
     try:
         child = subprocess.Popen(words, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                 universal_newlines=True, errors="replace", env=env, start_new_session=True)
+                                 universal_newlines=True, errors="replace", env=env, cwd=folder, start_new_session=True)
     except OSError:
         return 127, ""
     try:
@@ -130,7 +157,13 @@ class Repo:
         self.origin = self.git("remote", "get-url", "origin")[1] if self.is_git and "origin" in self.git("remote")[1].split() else ""
 
     def git(self, *arguments):
-        return run(["git", "-C", self.root, *arguments])
+        return run(["git", "-c", "core.fsmonitor=false", "-C", self.root, *arguments])
+
+    def ask(self, command, wait=WAIT):
+        """Run one of the programs that have to start in the repo."""
+        words = command.split() if isinstance(command, str) else command
+        assert words[0] in IN_REPO
+        return run(words, wait, self.root)
 
     def uses(self, patterns, words=None):
         """Whether a tracked file has one of these names or paths, or holds these words."""
@@ -201,6 +234,13 @@ def tool(panel, command, repo):
     return [item(panel, found, "ok", ".".join(version.split(".")[:3]) or "installed")]
 
 
+def named(name):
+    """A command that the project asks for by name. Only whether it is there: a name from the repo is never run."""
+    if not re.fullmatch(r"\w[\w.+-]*", name):
+        return []
+    return [item("CODE", name, "ok", "installed") if shutil.which(name) else missing("CODE", name, name)]
+
+
 def packages(repo):
     if "package.json" not in repo.files:
         return []
@@ -223,8 +263,13 @@ def brew(repo):
         return []
     if not shutil.which("brew"):
         return [item("SHELL", "brew", "warn", "missing", "install Homebrew from brew.sh")]
-    if "Brewfile" in repo.files and run(["brew", "bundle", "check", "--no-upgrade", "--file", os.path.join(repo.root, "Brewfile")])[0]:
-        return [item("SHELL", "brew", "warn", "Brewfile not installed", "brew bundle")]
+    if "Brewfile" in repo.files:  # a Brewfile is Ruby code, so read it as text and never hand it to brew
+        with open(os.path.join(repo.root, "Brewfile"), errors="replace") as file:
+            wanted = re.findall(r"""^\s*(brew|cask)\s+["']([\w@.+/-]+)["'](?!.*\s(?:if|unless)\s)""", file.read(), re.M)
+        prefix = os.path.dirname(os.path.dirname(shutil.which("brew")))
+        lost = [n for kind, n in wanted if not os.path.exists(os.path.join(prefix, "opt" if kind == "brew" else "Caskroom", n.split("/")[-1]))]
+        if lost:
+            return [item("SHELL", "brew", "warn", "%d of the Brewfile missing" % len(lost), "brew bundle", "look at the Brewfile first, it is code")]
     return [item("SHELL", "brew", "ok", "installed")]
 
 
@@ -277,25 +322,25 @@ def github(repo):
         return [item(HOME, hosts[0], "warn", "not GitHub", "", "the PR lanes work on GitHub only")] if hosts else []
     if not has("gh"):
         return [missing(HOME, "gh", "gh", why="every lane uses it")]
-    code, status = run("gh auth status")
+    code, status = repo.ask("gh auth status")
     if code:
         return [item(HOME, "gh", "bad", "not signed in", "gh auth login", "every lane uses it")]
-    code, rights = run("gh repo view --json viewerPermission --jq .viewerPermission")
+    code, rights = repo.ask("gh repo view --json viewerPermission --jq .viewerPermission")
     if code:
         return [item(HOME, "gh", "bad", "can't see this repo", "gh auth switch, or ask for access")]
     if rights not in ("ADMIN", "MAINTAIN", "WRITE"):
         return [item(HOME, "gh", "bad", "signed in, can't push", "ask for write access, or gh auth switch")]
     found = [item(HOME, "gh", "ok", "signed in, can push")]
-    left = run(["gh", "api", "rate_limit", "--jq", ".resources.core.remaining"])[1]
+    left = repo.ask(["gh", "api", "rate_limit", "--jq", ".resources.core.remaining"])[1]
     if left.isdigit() and int(left) < 1000:
         found.append(item(HOME, "gh API", "warn", "%s calls left this hour" % left, "wait for the hour to end, or run fewer lanes"))
     if on_actions and "scopes" in status and "workflow" not in status:
         found.append(item("CI/CD", "github-actions", "warn", "can't change workflows", "gh auth refresh -s workflow", "the CI hunters edit workflow files"))
     elif on_actions:
-        found.append(item("CI/CD", "github-actions", "ok", "ready") if run("gh run list --limit 1")[0] == 0 else
+        found.append(item("CI/CD", "github-actions", "ok", "ready") if repo.ask("gh run list --limit 1")[0] == 0 else
                      item("CI/CD", "github-actions", "bad", "can't read the runs", "gh auth refresh -s workflow", "pr-checks reads them"))
     if "github" in repo.picks("issues"):
-        code, labels = run(["gh", "label", "list", "--limit", "300", "--json", "name", "--jq", ".[].name"])
+        code, labels = repo.ask(["gh", "label", "list", "--limit", "300", "--json", "name", "--jq", ".[].name"])
         lost = [label for label in LABELS if label not in labels.split("\n")]
         found.append(item("ISSUES", "github", "warn", "%d labels missing" % len(lost), "bash " + short(os.path.join(SKILLS, "gh-issue-labels", "scripts", "bootstrap-labels.sh")) + " sonnet opus",
                           "pr-dispatcher claims issues with them") if code == 0 and lost else item("ISSUES", "github", "ok", "labels are there"))
@@ -388,12 +433,12 @@ SERVER = {"Connected": "connected", "Needs auth": "needs a login", "Failed": "fa
           "Pending": "waits for your approval", "Not checked": "not checked"}
 
 
-def servers():
+def servers(repo):
     """Each MCP server and its state, as `claude mcp list` prints them."""
     if not has("claude"):
         return {}
     found = {}
-    for line in run("claude mcp list", 25)[1].split("\n"):
+    for line in repo.ask("claude mcp list", 25)[1].split("\n"):
         parts = re.match(r"(.+?): .* - \W*(%s)" % "|".join(SERVER), line)
         if parts:
             found[parts.group(1)] = parts.group(2)
@@ -401,7 +446,7 @@ def servers():
 
 
 def mcp(repo):
-    states, seen, found = servers(), set(), []
+    states, seen, found = servers(repo), set(), []
 
     def pick(word):
         own = [name for name in states if word in name.lower()]
@@ -513,7 +558,7 @@ def survey(repo):
     with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
         found = [i for future in [pool.submit(check) for check in checks] for i in future.result()]
     known = {i["name"].split()[0] for i in found} | {name for _, name, _, _ in TOOLS}
-    return found + [i for name in repo.wants.get("need", []) if name not in known for i in tool("CODE", name, repo)]
+    return found + [i for name in repo.wants.get("need", []) if name not in known for i in named(name)]
 
 
 def added(line):
@@ -641,7 +686,25 @@ def main():
     ask.add_argument("--add", action="append", type=added, default=[], metavar="'panel|name|state|text|fix'")
     ask.add_argument("--found", action="store_true")
     options = ask.parse_args()
-    began, repo = time.time(), Repo(os.getcwd())
+    began, start = time.time(), os.getcwd()
+    own_programs(next((f for f in above(start) if os.path.exists(os.path.join(f, ".git"))), start))
+    repo = Repo(start)
+    own_programs(repo.root, repo.main)
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            outside(repo, os.path.realpath(folder))
+            show(options, repo, began)
+        finally:
+            os.chdir(start)
+
+
+def above(folder):
+    while folder != os.path.dirname(folder):
+        yield folder
+        folder = os.path.dirname(folder)
+
+
+def show(options, repo, began):
     if options.found:
         return print(json.dumps({topic: repo.found(topic) for topic in TOPICS}, indent=1))
     found = settle(survey(repo) + options.add, repo)

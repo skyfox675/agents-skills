@@ -54,7 +54,7 @@ Besides the topics that `project-init` lists, these keys fine-tune the pre-fligh
 
 | Key | Meaning |
 |---|---|
-| `need` | any other command that must be there, such as `sqlite3` |
+| `need` | any other command that must be there, such as `sqlite3`. A plain name, never a path. It isn't run |
 | `skip` | names to leave out |
 | `aws_profiles` | the AWS profiles to check |
 | `env` | variables that must be set. Only whether they are set is checked, never the value |

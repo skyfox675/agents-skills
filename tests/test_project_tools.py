@@ -62,6 +62,25 @@ class ProjectTools(unittest.TestCase):
         self.file("AGENTS.md", "# Rules\n")
         self.assertIn("AGENTS.md", self.run_script("check").stderr)
 
+    def test_never_writes_outside_the_repo(self):
+        other = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other)
+        with open(os.path.join(other, "notes.md"), "w") as file:
+            file.write("mine\n")
+        os.symlink(os.path.join(other, "notes.md"), os.path.join(self.repo, "AGENTS.md"))
+        self.assertIn("out of this repo", self.run_script("save", {"ci": "jenkins"}).stderr)
+        os.remove(os.path.join(self.repo, "AGENTS.md"))
+        os.symlink(other, os.path.join(self.repo, ".claude"))
+        self.assertIn("out of this repo", self.run_script("save", {"ci": "jenkins"}).stderr)
+        self.assertEqual(os.listdir(other), ["notes.md"])
+        with open(os.path.join(other, "notes.md")) as file:
+            self.assertEqual(file.read(), "mine\n")
+        os.remove(os.path.join(self.repo, ".claude"))
+        self.file("AGENTS.md", "# Rules\n")
+        os.symlink("AGENTS.md", os.path.join(self.repo, "CLAUDE.md"))
+        self.save(ci="jenkins")
+        self.assertEqual(self.file("CLAUDE.md").count("## Project tools"), 1)
+
     def test_refuses_without_saving(self):
         self.save(ci="jenkins")
         before = self.file("CLAUDE.md"), self.file(".claude/project-tools.json")

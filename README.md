@@ -268,7 +268,7 @@ Agents fail in dull ways: an expired login, a missing command, a browser that is
 🟡 SOON  claude mcp add playwright -- npx -y @playwright/mcp@latest
 ```
 
-It only looks: it installs nothing, logs in nowhere, and reads no secret. In Claude Desktop you get a table. For full color in a terminal, run `preflight.py` in `.claude/skills/pre-flight/scripts/` yourself.
+It only looks: it installs nothing, logs in nowhere, and reads no secret. The script also runs nothing that the repo brings along, so you can use it in a repo you just cloned. In Claude Desktop you get a table. For full color in a terminal, run `preflight.py` in `.claude/skills/pre-flight/scripts/` yourself.
 
 ### Skills (load automatically)
 

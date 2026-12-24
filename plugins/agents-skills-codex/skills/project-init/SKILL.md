@@ -24,7 +24,7 @@ python3 <pre-flight>/scripts/preflight.py --found      # what the repo's files s
 
 Use `AskUserQuestion`, four questions in one dialog. Without that tool, ask the same as a numbered list and wait.
 
-Put what is saved or found first and mark it `(found)`. Fill up with the most common others, up to four options; the dialog has its own field for anything else. Never save a guess that the user didn't confirm.
+Give every question four options. Put what is saved or found first, marked `(found)`, then the most common others from the table, and "None" where that is likely. The dialog has its own field for anything else. Never save a guess that the user didn't confirm.
 
 | Topic | Ask | Names to save | Pick |
 |---|---|---|---|
