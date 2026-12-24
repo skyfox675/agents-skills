@@ -230,8 +230,8 @@ A common flow: groom a vague ticket, size it with recon, build it with dispatch,
 | `/…-use-aws-chrome` · `/…-use-aws-playwright` · `/…-use-aws-cypress` | The same full-stack dive, browser phase pinned to one engine. |
 | `/gh-issue-groom` · `/jira-issue-groom` | Takes a vague existing ticket and asks you questions until the story is clear (90 percent or better). It leaves approved acceptance criteria alone unless you say otherwise. |
 | `/gh-issue-recon` · `/jira-issue-recon` | Reads the code and adds an implementation plan, an effort estimate, and the risks to a groomed ticket, so you can size work before building it. |
-| `/spelunking-init-spec` | Digs through an unfamiliar codebase and writes living spec docs that describe how it actually works. |
-| `/spelunking-refresh-spec` | Updates those specs after the code moves. |
+| `/spelunking-init-spec` | Digs through an unfamiliar codebase and writes living specs that describe how it actually works, in the `writing-specs` format. |
+| `/spelunking-refresh-spec` | Updates those specs after the code moves. It never rewrites a scenario the owner has settled. |
 | `/figma-init-spec` | Snapshots a Figma file into living design specs anchored to stable IDs, so they survive a reorganization. |
 | `/figma-refresh-spec` | Diffs Figma against the design specs and reports drift, separating real changes from pure moves. |
 | `/dispatch` | Runs an N-agent loop that picks up ready tickets, builds them, and drives the PRs to merge. |
@@ -257,7 +257,8 @@ These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so
 | `gh-issue-labels` · `jira-issue-fields` | The label and field control plane: priority, model tier, do-not-touch holds. |
 | `grooming-issues` | Clarifies a vague ticket's intent to 90 percent before any work starts. |
 | `technical-recon` | Sizes a groomed ticket: implementation approach, effort, risks. |
-| `spelunking-specs` | Digs a codebase into living, versioned spec docs. |
+| `writing-specs` | How to write a spec: one HTML file in git with permanent IDs, plain-word requirements and Given/When/Then scenarios, each marked settled, assumed or problem. Comes with a template, an example, and a script that draws the scenario map and checks the file. |
+| `spelunking-specs` | Digs a codebase into living specs in that format. What it finds in code stays assumed until the owner confirms it. |
 | `browser-diagnosis` | Reproduces a front-end bug in whichever browser MCP is connected (Chrome, Playwright, or Cypress) and captures the evidence. |
 | `figma-specs` | Tracks Figma design drift using stable IDs and a repo-owned design-to-code map, so a file reorganization does not trigger needless re-touches. |
 
@@ -331,7 +332,7 @@ To install, run `sh hooks/install.sh`, which points `core.hooksPath` at `hooks/`
 
 ## Going deeper
 
-- [`GLOSSARY.md`](GLOSSARY.md) defines the words this repo uses in a specific way: slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed. Read it first if the lane names look interchangeable, because they are not.
+- [`GLOSSARY.md`](GLOSSARY.md) defines the words this repo uses in a specific way: slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec. Read it first if the lane names look interchangeable, because they are not.
 - [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md) covers which model each task uses, per platform, and how to save tokens.
 - [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md) cover the conventions, the model policy, and how the six tools stay in sync.
 - [`.claude/skills/`](.claude/skills) holds every skill. The pointer skills list their own install steps.

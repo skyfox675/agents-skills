@@ -1,6 +1,6 @@
 ---
 name: figma-specs
-description: "Tame design drift with the Figma MCP — snapshot a Figma file into living design specs anchored to STABLE identity (node IDs and published component/style/variable keys) rather than page/frame names or position, so when designers reorganize the file the links still resolve. Each component is mapped to its code by a repo-owned design→code map (discovered by name-matching the codebase and confirmed once; Code Connect is an optional accelerator, never required). Refresh re-reads Figma, diffs against the snapshot by stable id, and emits a drift report that separates pure reorganization (no code change) from real token/size/state changes (a precise re-touch list pointing at the mapped code) — so tiny differences get caught and fixed once instead of accumulating. Use when designs or the Figma file organization keep changing and the code keeps needing re-touches, to establish or refresh the design spec set, or when asked to track Figma changes, detect design drift, or sync design to code. Domains are discovered from the file; git versions the specs."
+description: "Tame design drift with the Figma MCP — snapshot a Figma file into living design specs anchored to STABLE identity (node IDs and published component/style/variable keys) rather than page/frame names or position, so when designers reorganize the file the links still resolve. Each component is mapped to its code by a repo-owned design→code map (discovered by name-matching the codebase and confirmed once; Code Connect is an optional accelerator, never required). Refresh re-reads Figma, diffs against the snapshot by stable id, and emits a drift report that separates pure reorganization (no code change) from real token/size/state changes (a precise re-touch list pointing at the mapped code) — so tiny differences get caught and fixed once instead of accumulating. Use when designs or the Figma file organization keep changing and the code keeps needing re-touches, to establish or refresh the design spec set, or when asked to track Figma changes, detect design drift, or sync design to code. Domains are discovered from the file; git versions the snapshots. For what a component or screen must do, use writing-specs; these snapshots link to those spec IDs."
 ---
 
 # Figma Specs: track design drift without re-touching everything
@@ -21,6 +21,12 @@ Drift is only actionable if you know *which code* a changed component maps to. *
 
 The mapping is stored in each spec's frontmatter (`code:` + `code_source: discovered | operator | code-connect`) and in the index, so it is git-versioned and owned by you, not by a Figma plan.
 
+## Snapshots, not requirements
+
+These files record what the design *is* at one moment: ids, token values, states, and the code they map to. They are data for the next refresh to compare against, so they stay in this Markdown layout and never hold requirements.
+
+What a component or screen *must do* belongs in a requirement spec, in the **writing-specs** format. When one covers a component, link it from the snapshot's `specs:` field by ID, such as `specs: [FEAT-LOAN-001.R4]`. Find candidates by searching `<specs-dir>` (default `specs/`) for the component's name and the words on the screen, and confirm an unclear match with the operator. No match means `specs: []`. Never create a requirement spec from a Figma file on your own; suggest it.
+
 ## Figma MCP tools used
 
 Read via the Figma MCP. **Register the Figma Dev Mode MCP under the server key `figma`** so these `mcp__figma__*` tools — and the `design-mapper` agent's tool grants — resolve. (The `figma@claude-plugins-official` plugin instead exposes them under `mcp__plugin_figma_figma__*`; if you use the plugin, allowlist that prefix in `.claude/settings.json` and re-key the `design-mapper` agent's `tools`.) All but the last tool work without Code Connect:
@@ -36,12 +42,12 @@ If even variable reads aren't available (no Dev Mode at all), degrade to operato
 
 Git-versioned, under `design-specs/`, keyed by stable id (git is the history — no version in the name):
 
-- `design-specs/_index.md` — registry: stable id ⇄ human name ⇄ kind (token/component/screen) ⇄ mapped code path ⇄ last-synced.
+- `design-specs/_index.md` — registry: stable id ⇄ human name ⇄ kind (token/component/screen) ⇄ mapped code path ⇄ linked spec IDs ⇄ last-synced.
 - `tokens.spec.md` — variables/styles by **key**: name, value, and the code token it maps to.
 - `component/<componentKey>-<slug>.spec.md` — per published component: its key, the mapped code `file:line`, the tokens/props/states it uses, and its current human locator (informational).
 - `screen/<nodeId>-<slug>.spec.md` — per screen/flow: its node id, the components it composes (by key), and the locator.
 
-Frontmatter carries `figma_id` / `figma_key`, `kind`, `code` + `code_source`, `last_synced`, and `locator` (the movable human path — informational). The id/key is canonical and never changes; the locator is allowed to drift.
+Frontmatter carries `figma_id` / `figma_key`, `kind`, `code` + `code_source`, `specs` (linked spec IDs, may be empty), `last_synced`, and `locator` (the movable human path — informational). The id/key is canonical and never changes; the locator is allowed to drift.
 
 ## Init (`/figma-init-spec`)
 
@@ -60,6 +66,8 @@ Re-read Figma, diff against the snapshot **by stable id**, and classify each ent
 | **Removed** | an id/key is gone | mark the spec deprecated; flag the now-dead code. |
 | **Code moved** | mapped `file:line` no longer matches | re-run `scout` to relocate it; update `code:`. |
 
+When a **changed**, **added** or **removed** entry affects a state or an interaction and the snapshot links to specs, name those IDs on its re-touch line as "spec to review". The refresh never edits a requirement spec: the design changing doesn't mean the owner agreed.
+
 The report is split into two lists: **"reorganization only — ignore"** and **"real changes — re-touch"**, the latter with each exact delta and the code file it maps to (or "unmapped — needs a code owner" when no mapping exists yet). That is the whole point: stop re-touching on moves, and act once on each genuine change instead of letting tiny diffs pile up.
 
 ## Anti-patterns
@@ -68,6 +76,7 @@ The report is split into two lists: **"reorganization only — ignore"** and **"
 - **Depending on Code Connect.** It's a paid, optional accelerator. The repo-owned map (scout + confirm) is the source of truth.
 - **Re-touching code for a pure move.** Same id, same values, new location = no visual change = no code change. The report flags these so you don't.
 - **Letting small token drifts accumulate.** The refresh surfaces every delta with its code target; fix each once, when it appears.
+- **Writing requirements into a snapshot.** "The button is disabled while saving" is a rule; it goes in a writing-specs spec, and the snapshot links to it.
 - **Trusting `get_code` output as the diff.** Diff the **variables/properties** (`get_variable_defs`) by id, not regenerated code, which varies run to run.
 
 ## Token discipline

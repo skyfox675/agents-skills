@@ -34,8 +34,9 @@ From the files alone it finds:
 - A version that isn't valid, or that differs from the top changelog row
 - A page header that differs from the front matter
 - A retired ID that is in use again
-- A script, an event handler, an outside request, or a missing content security policy
-- HTML with tags left open or closed in the wrong order
+- A script, an event handler, an outside request, or any element or attribute outside the short list specs use
+- A content security policy that is missing, different, or not first in the head
+- HTML that a browser might read differently: tags left open or closed in the wrong order, unquoted values, a bare `<`
 
 With `--base` it also compares each spec with the commit where this branch left that ref, and finds:
 

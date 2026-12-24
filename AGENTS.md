@@ -4,7 +4,7 @@ Shared instructions for AI coding tools (Cursor, GitHub Copilot, OpenAI Codex, a
 
 ## What this repository is
 
-A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: no application code, no build step, no test runner. "Correctness" means each artifact is valid for its target tool and works when dropped into a consumer's environment.
+A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: no application code, no build step; the only tests cover scripts that ship inside skills (`make test`). "Correctness" means each artifact is valid for its target tool and works when dropped into a consumer's environment.
 
 Because it is public and reusable, every artifact must be **clean of personal and prior-project data**: no employer names, internal URLs, ticket IDs, secrets, private file paths, or learnings that only make sense inside one codebase. Keep learnings *isolated* — phrased generically so they apply anywhere.
 
@@ -18,7 +18,7 @@ Because it is public and reusable, every artifact must be **clean of personal an
 - `.claude/settings.json` — Claude Code config (`model: opus`, `includeCoAuthoredBy: false`).
 - `CLAUDE.md` — Claude Code's copy of this guidance.
 - `README.md` — human entry point.
-- `GLOSSARY.md` — the repo's vocabulary (slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed). The distinctions are load-bearing.
+- `GLOSSARY.md` — the repo's vocabulary (slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec). The distinctions are load-bearing.
 
 ## Two kinds of skill
 
@@ -59,5 +59,6 @@ Substitutes are acceptable only if they match context window (≈200K+, or 1M-cl
 
 - Write artifact bodies in plain, tool-neutral language; don't assume a specific local environment.
 - Keep frontmatter `description` action-oriented and specific — tools use it to decide when to trigger.
-- Validate by structure (valid frontmatter, required keys, unique name); there is no test suite.
+- Validate by structure (valid frontmatter, required keys, unique name). A script that ships inside a skill gets tests in `tests/` (`make test`).
+- **Specs have one format:** anything that writes, cites or checks a requirement spec follows the `writing-specs` skill. Don't restate its rules or invent a second format. `figma-specs` snapshots are data and keep their own layout.
 - **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode to conserve tokens across the high-volume loop, but write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

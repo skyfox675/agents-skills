@@ -110,6 +110,16 @@ The single most common mistake is routing a red job to the speed lane. It never 
 | `pr-checks` (watcher) | A given open **PR's** failing checks, conflicts, queue health | The systemic hunt |
 | `ci-flake-hunting` | The **instability itself**: queue failures and the ejections they cause, post-merge reds, the recurring flake, transient infra | Timing, sharding, caching |
 
+## spec
+
+One HTML file in git that says what must be true and how you would see that it's true. It holds **requirements** (one rule each, `FEAT-LOAN-001.R1`), and each requirement holds the **scenarios** that prove it (Given/When/Then, `FEAT-LOAN-001.R1.S1`). The IDs are permanent, so tests, issues and pull requests can point at them.
+
+Every scenario has a state, and the difference matters. **Settled** means the owner or an approved source said so. **Assumed** means the writer filled a gap. **Problem** means it contradicts something or a serious question is open. An agent never settles its own guess, and working code doesn't settle one either.
+
+A design snapshot from `figma-specs` is not a spec in this sense. It records what the design is, not what must be true.
+
+See `writing-specs`, and `spelunking-specs` for getting specs out of existing code.
+
 ## Supporting terms
 
 **Lane.** The bounded set of work one agent owns. Everything outside it gets logged and left alone, even when it is obviously broken. Lanes are what let several agents run at once without racing.

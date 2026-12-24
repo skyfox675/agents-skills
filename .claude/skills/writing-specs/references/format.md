@@ -82,7 +82,7 @@ The reason goes in `<p class="state">` and starts with the word, `Assumed:` or `
 </article>
 ```
 
-Close every tag, including `</li>` and `</p>`.
+Write the markup plainly: close every tag, including `</li>` and `</p>`, put attribute values in quotes, and use only ordinary text and table elements or simple SVG shapes. `check` refuses the rest, because a browser might read it differently or load something.
 
 ## Front matter
 

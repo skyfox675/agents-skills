@@ -14,7 +14,7 @@ The **figma-specs** skill is the protocol — stable-identity anchoring, the spe
 ## Steps
 
 1. **Discover the domains** (component groups, screen flows) from the file via the Figma MCP — not a fixed list.
-2. **Fan out one `design-mapper` agent per domain** (parallel, per dispatching-subagents). Each pulls `get_variable_defs` (and `get_code_connect_map` only if Code Connect is already set up) and writes its specs anchored to the node id / component key. To map each component to code, it dispatches `scout` to grep the codebase for the matching component and records the `file:line` + confidence; ambiguous matches are confirmed with the operator.
-3. **Write `design-specs/_index.md`**, set each spec's `last_synced` to the current Figma version / commit, and report: the domain map, plus how many components are mapped to code vs unmapped. Unmapped components make later re-touch lists imprecise — `scout` proposes a mapping for each and the operator confirms once.
+2. **Fan out one `design-mapper` agent per domain** (parallel, per dispatching-subagents). Each pulls `get_variable_defs` (and `get_code_connect_map` only if Code Connect is already set up) and writes its specs anchored to the node id / component key. To map each component to code, it dispatches `scout` to grep the codebase for the matching component and records the `file:line` + confidence; ambiguous matches are confirmed with the operator. It also links any requirement spec that covers the component in `specs:`, by ID (see the figma-specs skill).
+3. **Write `design-specs/_index.md`**, set each spec's `last_synced` to the current Figma version / commit, and report: the domain map, plus how many components are mapped to code vs unmapped, and how many link to a requirement spec. Unmapped components make later re-touch lists imprecise — `scout` proposes a mapping for each and the operator confirms once.
 
 Run spec prose through the `humanizer` skill; ids/keys/tokens stay byte-exact.

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: there is no application code, no build step, and no test runner. "Correctness" here means each artifact is valid for its target tool and works when dropped into a consumer's environment.
+A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: there is no application code and no build step. The only tests cover the scripts that ship inside skills (`make test`). "Correctness" here means each artifact is valid for its target tool and works when dropped into a consumer's environment.
 
 Because it is public and reusable, every artifact must be **clean of personal and prior-project data**. No employer names, internal URLs, ticket IDs, secrets, file paths from private repos, or learnings that only make sense inside one codebase. Keep learnings *isolated* — phrased generically so they apply anywhere.
 
@@ -21,7 +21,7 @@ Skills and Agents are the two primary artifact types. The canonical homes are th
 
 When adding the first artifacts, create these directories. Top-level `README.md` is the human entry point.
 
-[`GLOSSARY.md`](GLOSSARY.md) defines the vocabulary the artifacts assume: **slot**, **dispatcher**, **watcher**, **hunting**, **ci-speed**, **flake**, **token bleed**, plus lane, tick, primary checkout, and singleton. The watcher/hunter and speed/flake distinctions are load-bearing: several skills refuse work on the strength of them, so keep new artifacts consistent with these definitions.
+[`GLOSSARY.md`](GLOSSARY.md) defines the vocabulary the artifacts assume: **slot**, **dispatcher**, **watcher**, **hunting**, **ci-speed**, **flake**, **token bleed**, **spec**, plus lane, tick, primary checkout, and singleton. The watcher/hunter and speed/flake distinctions are load-bearing: several skills refuse work on the strength of them, so keep new artifacts consistent with these definitions.
 
 ## Two kinds of skill
 
@@ -66,5 +66,6 @@ Substitutes from other providers are acceptable **only if they match on both axe
 
 - Write artifact bodies in plain, tool-neutral language. Avoid assuming a specific local environment.
 - Keep frontmatter `description` action-oriented and specific — it is what each tool uses to decide when to trigger the skill/agent.
-- Validate by structure (valid frontmatter, required keys present, name unique) since there is no test suite.
+- Validate by structure (valid frontmatter, required keys present, name unique). A script that ships inside a skill gets tests in `tests/`; run them with `make test`.
+- **Specs have one format.** Anything here that writes, cites or checks a requirement spec follows the `writing-specs` skill: one HTML file per spec, permanent IDs such as `FEAT-LOAN-001.R1.S1`, and a state on every scenario. Point at that skill; don't restate its rules or invent a second format. The `figma-specs` snapshots are data, not requirement specs, and keep their own layout.
 - **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode to conserve tokens across the high-volume loop, but write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

@@ -28,11 +28,11 @@ them by placeholder; example values are illustrations, not requirements.
 | `<triage-labels>` | terminal triage states | `ready-to-dispatch`, `needs-spec-input`, `blocked` |
 | `<claim-label>` / `<hold-label>` | active-work lock (gh-issue-locking) / operator hold (gh-issue-labels); neither applied at filing | `agent-claimed` / `do-not-dispatch` |
 | `<breaking-change-labels>` | CI breaking-change acknowledgment gates, if any | `db:…` / `api:breaking-change-acknowledged` |
-| `<traceability-scheme>` | requirement-ID format + doc location, if formal traceability exists | `REQ-<PREFIX>-<N>` in `docs/specs/` |
+| `<traceability-scheme>` | requirement-ID format + doc location, if formal traceability exists | writing-specs IDs: requirement `FEAT-LOAN-001.R1`, scenario `FEAT-LOAN-001.R1.S1`, in `specs/` |
 | `<shared-surfaces>` | enumerated contention-prone files defining the plumbing lane | DB schema, new migrations, API schema, design tokens, shared-types package, root manifest/lockfile |
 | `<crown-jewel-invariant>` | hardest invariant; mentioning it auto-escalates to P0 | "tenant isolation" |
 | `<subsystem-tiers>` | security-critical (auto-P0) / core (partial → P1) / deferred (auto-stall without logged decisions) | auth/payments vs core feature modules vs deferred/experimental areas… |
-| `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/specs/_subsystems/` |
+| `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/decisions/` |
 | `<design-source>` | UI source of truth a UI spec must anchor to | `design-system/` folder |
 | `<cheap-model>` / `<default-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
 | `<second-tracker>` | optional second tracker + ref syntax; route by where work was filed | Jira, `Refs PROJ-N` |
@@ -113,12 +113,29 @@ Example:
 - [ ] Tests cover all 4 transition directions (forward + backward).
 ```
 
+**When a spec covers the work** (writing-specs format), cite its scenarios
+instead of restating their steps. The spec holds the behavior; the issue says
+which part to build now. Add ordinary items only for what no scenario covers.
+
+```
+Example:
+- [ ] FEAT-LOAN-001.R1.S1 passes: nobody is waiting, so the loan is renewed.
+- [ ] FEAT-LOAN-001.R1.S3 passes: someone is waiting, so it is refused.
+- [ ] Each test names the scenario it proves.
+```
+
+Check the state of every scenario you cite. `settled` is ready to build. An
+`assumed` one needs an `**Operator: confirm <X>**` line. A `problem` one means
+the issue is not dispatchable yet: file it as `needs-spec-input`. No spec for this work?
+Write the checklist as above; don't invent an ID.
+
 ### 6. Traceability hint
 
 Three-way, pick one:
 
 - **Refines an existing requirement** — name its `<traceability-scheme>` ID.
-- **Proposes a new requirement** — candidate ID + suggested wording.
+- **Proposes a new requirement** — the spec it belongs in + suggested wording. The
+  ID is final only when the spec change merges (writing-specs).
 - **No requirement needed** — say so explicitly for pure chore/CI work.
 
 The explicit "none needed" option exists so agents never stall hunting for

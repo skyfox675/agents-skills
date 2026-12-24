@@ -26,6 +26,8 @@ make sync     # regenerate every mirror and every plugin payload
 make check    # fails if anything drifted — run this in CI
 ```
 
+If you change a script that ships inside a skill, run `make test`. The tests live in `tests/`, need only Python, and are not part of the plugin.
+
 Skills are read directly from `.claude/skills/` by Claude Code, Cursor, and Copilot, so they need no mirror. Kiro, OpenCode, and Codex read the same Agent Skills format but from their own dirs, so `.kiro/skills`, `.opencode/skills`, and `.agents/skills` are symlinks to `.claude/skills` — `make sync-skills` creates them; `make check-skills` verifies. Still one source of truth.
 
 Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates). They are shareable, not wired to this repo, and have no mirror — keep them dependency-free and generic, with every external tool optional (skip-if-absent). See [`hooks/README.md`](hooks/README.md).
@@ -48,6 +50,7 @@ Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates
 
 - [ ] No private, secret, or prior-project data (grep your diff).
 - [ ] `make check` passes (mirrors in sync).
+- [ ] `make test` passes, if you touched a script.
 - [ ] New skills have `evals/triggering.json`, and every frontmatter parses.
 - [ ] Branch off `main`; describe what changed and why.
 

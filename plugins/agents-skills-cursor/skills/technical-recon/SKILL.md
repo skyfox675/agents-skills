@@ -82,10 +82,10 @@ Two channels, in priority order:
 
 The deliverable is a single comment, written so the lead can accept the estimate and an implementer can later build from it without re-deriving the design. Sections:
 
-1. **Implementation approach** — the concrete plan in prose: which modules/functions change, the sequence, the pattern to follow (cite a prior PR/module if one sets precedent). Enough that the eventual dispatch brief can point at it.
+1. **Implementation approach** — the concrete plan in prose: which modules/functions change, the sequence, the pattern to follow (cite a prior PR/module if one sets precedent). Enough that the eventual dispatch brief can point at it. If the issue cites spec scenarios (such as `FEAT-LOAN-001.R1.S1`), say which part of the plan covers each one.
 2. **Affected code — verified `file:line`** — the touch-points, each verified by reading it (stale pointers are worse than none), same format as the issue-filing skill's evidence section. Mark "new file" where the change is additive.
 3. **Level of effort** — one `<loe-scale>` size **plus a one-line justification** (what makes it that size), and a **confidence** (low/med/high). Low confidence is a finding, not a failure — it usually means a risk or unknown below.
-4. **Risks, unknowns, open questions** — what could blow the estimate: hidden coupling, missing test coverage, perf/security/data-isolation concerns, ambiguous spec corners. Phrase decisions needed from a human as explicit `**Decision needed: …**` lines.
+4. **Risks, unknowns, open questions** — what could blow the estimate: hidden coupling, missing test coverage, perf/security/data-isolation concerns, ambiguous spec corners, cited scenarios still marked `assumed` or `problem`. Phrase decisions needed from a human as explicit `**Decision needed: …**` lines.
 5. **Dependencies** — other issues/PRs/infra that must land first (`Depends on <ref>`); if any is open, the verdict is `<blocked-state>`.
 6. **Split recommendation** — if **XL**, or if the work spans the plumbing lane and leaf work, propose the child issues (one theme each) with a one-line scope per child, so the lead can fan them out. Recon proposes; the lead/filing step creates them.
 7. **Dispatch recommendation** — the suggested `model:<tier>` / `effort:<level>` and lane for the eventual implementation dispatch (see the control-field skill). A premium model is a *recommendation* here; the operator still gates the actual spend at dispatch (premium labels are operator-set).

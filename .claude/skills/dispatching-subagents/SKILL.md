@@ -27,7 +27,7 @@ Every value below is project-specific. The adopting project must define these in
 | Model tiers | `<cheap-model>` / `<workhorse-model>` / `<premium-models>` | `haiku` / `sonnet` / `opus`, `fable` |
 | Auto-merge invocation | `<auto-merge-cmd>` | `gh pr merge <N> --auto` — verify whether a strategy flag is accepted; some merge queues reject one and enrollment silently drops |
 | Pre-push hook cost | `<hook-cost>` | e.g. several minutes (full local unit suite) |
-| Traceability scheme (optional) | `<traceability-scheme>` | `REQ-<PREFIX>-<NUMBER>` tags in test names |
+| Traceability scheme (optional) | `<traceability-scheme>` | writing-specs scenario IDs in test names, such as `FEAT-LOAN-001.R1.S1` |
 | Design source of truth (UI projects) | `<design-source>` | the project's authoritative design artifacts (e.g. a checked-in `design-system/` folder or a referenced design tool) |
 | Test-layer menu | `<test-layers>` | unit / integration / smoke / E2E |
 | Bot reviewer(s) | `<bot-reviewer>` | the project's automated PR-review bot, if any |
@@ -146,7 +146,7 @@ PRE-PUSH HYGIENE (non-negotiable):
 - File areas explicitly OUT of scope, including a do-not-edit list for files owned by other operators' or agents' in-flight work.
 - Conflict-awareness notes naming which sibling in-flight PRs touch related files, so the agent steers around them.
 - For UI work: name `<design-source>` artifacts the agent must read and match.
-- Name the `<test-layers>` layer the behaviour should be covered at — the cheapest layer that actually exercises it — and, if the project uses `<traceability-scheme>`, the ID the test must carry.
+- Name the `<test-layers>` layer the behaviour should be covered at — the cheapest layer that actually exercises it — and, if the project uses `<traceability-scheme>`, the ID the test must carry. With writing-specs specs, that is the ID of each scenario the issue cites; give the agent the path of the spec file, and tell it to stop and report if a cited scenario is a `problem` or the spec looks wrong, not to edit the spec.
 - Forbid writes to shared append-only files (team learnings logs, changelogs) unless the issue is about them — they are chronic rebase-conflict generators when every agent appends.
 
 ### (f) Git discipline — destructive ops banned, STOP-and-report on surprises
@@ -176,7 +176,8 @@ Why the reset ban: a confused agent that runs `git reset --hard` to "clean up" u
    touched packages AND their dependents; include any coverage flags CI
    enforces) and confirm green BEFORE committing the final state.
 2. Commit per <commit-convention>; body ends with `Closes #<N>` (one
-   line per bundled issue).
+   line per bundled issue). If the issue cites spec scenarios, the PR
+   body lists each ID with the test that proves it.
 3. Rebase + `<lockfile-install-cmd>` + push, per the pre-push hygiene block.
 4. gh pr create --base <integration-branch> --head <branch> \
      --title "<conventional title>" --body "<structured body with Closes #<N>>" \
@@ -199,7 +200,7 @@ Require the agent to report back, explicitly:
 
 - PR number and URL.
 - Files modified.
-- Tests added/changed (count and layer), and the `<traceability-scheme>` ID used if applicable.
+- Tests added/changed (count and layer), and the `<traceability-scheme>` IDs they prove, if applicable. The PR body lists the same IDs.
 - Confirmation that the assignee and required labels are set, and that auto-merge is enabled (state which command was used).
 - Final `git status --short` output from the worktree (proves nothing is left uncommitted).
 - Anything that needs operator clarification.
