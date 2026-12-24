@@ -33,8 +33,8 @@ Each agent file sets its own `effort`. An operator's chat instruction or an `age
 
 | Effort | Agents | Why |
 |---|---|---|
-| **low** | `scout`, `builder`, `branch-ff` | a fixed command or a small edit; there is little to work out |
-| **medium** | `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `ci-speed-hunter`, `token-bleed-hunter`, `verifier`, `spelunker`, `design-mapper` | follows a written procedure, with some judgement on each item |
+| **low** | `scout`, `builder` | a lookup or a small edit; there is little to work out |
+| **medium** | `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `ci-speed-hunter`, `token-bleed-hunter`, `branch-ff`, `verifier`, `spelunker`, `design-mapper` | follows a written procedure, with some judgement on each item |
 | **high** | `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `ci-flake-hunter`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
 
 Claude Code reads `effort` from the agent file. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. The other tools document no effort field for agents, so theirs run at the tool's default.
@@ -48,4 +48,4 @@ The orchestrator's context is the expensive one, but every subagent starts by lo
 - **Claude Code** — `model:` on the Agent/Task dispatch (subagents), the `agent-model:*` issue label, or the `model:` command token. Default = workhorse; omit to inherit it.
 - **GitHub Copilot** — `model:` in a prompt file's frontmatter. Set it only where a fixed model genuinely helps; otherwise leave it out and let the user's model picker (or the cheap tier for mechanical prompts) choose.
 - **Codex** — `model` in a `.codex/agents/<name>.toml` agent file. `make sync-agents` pins only the cheap tier (`gpt-6-luna`); every other agent inherits the session model. `[agents] default_subagent_model` in `config.toml` sets a default for all spawned agents.
-- **Cursor** — an agent file's `model` takes a model ID or `inherit`. `make sync-agents` pins only `scout`, to `composer-2.5`; every other agent inherits the session model. Commands have no model field: state the intended tier in the command body so the user can match it.
+- **Cursor** — an agent file's `model` takes a model ID or `inherit`. `make sync-agents` pins only the cheap tier (`scout`, `branch-ff`), to `composer-2.5`; every other agent inherits the session model. Commands have no model field: state the intended tier in the command body so the user can match it.

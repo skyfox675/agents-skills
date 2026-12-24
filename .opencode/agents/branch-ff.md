@@ -1,6 +1,7 @@
 ---
 description: Fast-forward lane. Keeps the primary checkout's integration branch at the remote tip with a safe `git pull --ff-only`, so every new worktree starts from a current base. When git refuses (local changes would be overwritten, or the branch diverged) it alerts and changes nothing, and never stashes, resets, rebases or merges. Never touches worktrees. Singleton. Run with "/loop <interval> start".
 mode: subagent
+model: anthropic/claude-haiku-5-5
 permission:
   edit: deny
 ---

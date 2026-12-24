@@ -178,7 +178,7 @@ Codex only loads a project's `.codex/` folder once you trust the project. It ask
 trust_level = "trusted"
 ```
 
-The agents keep their names, so you ask for them the same way, for example "spawn a scout agent to find where the session is refreshed". `scout` runs on `gpt-6-luna`, the cheap tier, and the rest run on your session's model. To have them in every project, copy `.codex/agents/*.toml` into `~/.codex/agents/` instead. Codex has no per-agent tool allowlist, so the read-only agents (`scout`, `reviewer`, `verifier`, `diagnostician`) stay read-only because their instructions say so, not because a tool is switched off. Run Codex with `-s read-only` if you need that enforced.
+The agents keep their names, so you ask for them the same way, for example "spawn a scout agent to find where the session is refreshed". `scout` and `branch-ff` run on `gpt-6-luna`, the cheap tier, and the rest run on your session's model. To have them in every project, copy `.codex/agents/*.toml` into `~/.codex/agents/` instead. Codex has no per-agent tool allowlist, so the read-only agents (`scout`, `reviewer`, `verifier`, `diagnostician`) stay read-only because their instructions say so, not because a tool is switched off. Run Codex with `-s read-only` if you need that enforced.
 
 Commands come as Codex custom prompts in `.codex/prompts/`. Codex only reads prompts from your home folder, so copy them there (`cp .codex/prompts/*.md ~/.codex/prompts/`) and run them as `/prompts:<name>`, for example `/prompts:gh-issue the export button does nothing`. OpenAI has deprecated custom prompts in favour of skills, but they still work.
 
@@ -292,7 +292,8 @@ Six lanes start their own loop, so there is nothing to type after that. The othe
 | `pr-cleanup` | 30 min | none |
 | `ci-flake-hunter`, `ci-speed-hunter` | 30 min | `--autocompact 500k` |
 | `deploy-watcher` | you choose | `--autocompact 200k` |
-| `token-bleed-hunter`, `branch-ff` | you choose | none |
+| `token-bleed-hunter` | you choose | none |
+| `branch-ff` | you choose | `--autocompact 100k` |
 
 To change an interval, edit `initialPrompt` in the agent's file. Don't type a second `/loop`: both would run. The loop lasts as long as the session. A lane that another session starts as a sub-agent can't keep a schedule, so it runs one tick and reports.
 
@@ -330,7 +331,7 @@ The hook needs `python3`. It comes with the plugin, and with the `.claude/` fold
 | `ci-speed-hunter` | workhorse | `/loop` CI-speed lane | Mines CI timing and cuts wall-clock latency without losing coverage. |
 | `ci-flake-hunter` | workhorse | `/loop` CI-flake lane | Root-causes flaky jobs and fixes them forward. Never masks. |
 | `token-bleed-hunter` | workhorse | `/loop` token lane | Finds token bleed in agent sessions from OTel and transcripts, fixes it in harness config, and verifies the saving after merge. |
-| `branch-ff` | workhorse | `/loop` fast-forward lane | Keeps the primary checkout current with `pull --ff-only`. Alerts, never clobbers. |
+| `branch-ff` | cheap | `/loop` fast-forward lane | Keeps the primary checkout current with `pull --ff-only`. Alerts, never clobbers. |
 | `diagnostician` | workhorse | `use-aws`, `use-chrome`, recon | Read-only AWS and browser repro that returns evidence. |
 | `verifier` | workhorse | dispatch, recon, spelunking | Verify-then-trust gate. Trusts no claim unchecked. |
 | `spelunker` | workhorse | `/spelunking-init-spec` | Maps one domain of a codebase into specs. |
