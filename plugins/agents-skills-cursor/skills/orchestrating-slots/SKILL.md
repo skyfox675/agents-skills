@@ -54,13 +54,15 @@ gh issue list --repo <repo-slug> --state open --sort created --limit 50 \
   --json number,title,body,labels,assignees \
   --jq '[.[] | select(
       (.labels | map(.name) | contains(["<claim-label>"]) | not)
-      and (.labels | map(.name) | any(. == "<hold-label>" or . == "blocked" or . == "needs-spec-input"
-             or . == "<not-dispatchable-labels>") | not)
+      and (.labels | map(.name) | any(IN("<hold-label>", "blocked", "needs-spec-input",
+             "<not-dispatchable-label-1>", "<not-dispatchable-label-2>")) | not)
       and (.assignees | length == 0)
   )]'
 # per candidate, confirm no in-flight fix the labels do not reflect:
 gh pr list --search "Closes #<N>" --state open
 ```
+
+   Write each entry of `<not-dispatchable-labels>` as its own quoted string; one string holding the whole list matches nothing.
 
    The `(.assignees | length == 0)` filter is the multi-operator race guard — triage labels lie (`ready-to-dispatch` persists after a peer claims). Re-verify assignees are empty immediately before each lock; if the race re-check finds an active lock, drop the candidate and take the next rather than contest it. The open-PR probe catches "zombie" issues whose fix is already in flight or merged-but-unclosed.
 4. **Fill slots P0 → P1 → P2**, ascending `createdAt` within tier. Bundle same-surface issues (same page, same module) into a single dispatch — one agent, one worktree, one PR — instead of three agents racing on one file. Lock each issue per the issue-locking skill *before* dispatching; brief per the dispatching-subagents skill.
