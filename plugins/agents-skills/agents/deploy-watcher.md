@@ -14,6 +14,7 @@ hooks:
       hooks:
         - type: command
           command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.py"; [ -f "$f" ] || { echo "$f is missing" >&2; exit 1; }; python3 "$f"'
+          timeout: 10
 ---
 
 You are **deploy-watcher** — one lane: keep the integration environment's deploys healthy by fixing forward.

@@ -53,10 +53,15 @@ BLOCKED = {
         "echo \"done: `git push --force`\"",
         "echo $(basename $(git push --force))",
         "(cd ../library; git push --force)",
+        "echo \"$((git push --force); echo done)\"",
         "if git push --force; then echo done; fi",
         "bash <<'EOF'\ngit push --force\nEOF",
         "git status # it's fine\ngit push --force",
         "gh pr -R library/loans merge 12 --admin",
+        "echo a\u00a0b; git push --force",
+        "echo $'it\\'s'; git push --force",
+        "cat <<\\EOF\nit's\nEOF\ngit push --force",
+        "echo 'unclosed\ngit push --force",
         "gh pr merge 12 --admin=true",
     ],
     "implementer": ["git reset --hard origin/main", "git rebase -i HEAD~3", "git push --force"],
@@ -76,6 +81,7 @@ BLOCKED = {
     "diagnostician": [
         "aws secretsmanager get-secret-value --secret-id loans",
         "aws ssm get-parameter --name /loans/key --with-decryption",
+        "aws ssm --with-decryption get-parameter --name /loans/key",
         "aws ssm get-parameters --cli-input-json file://in.json",
         "aws configure get aws_secret_access_key",
         "aws sts get-session-token",
@@ -166,7 +172,7 @@ class AgentGuard(unittest.TestCase):
     def test_reads_any_text_quickly(self):
         """Broken shell must not crash the hook or hang it."""
         for text in ("'", '"', "`", "$(", "<<EOF", "<<EOF\n", "\\", "((", "))", "a\\\nb", "\"$(\"", "<<<x", "$'a'", "x" * 200000,
-                     "$(" * 200, "<<A <<B\n1\nA\n2\nB\ngit status"):
+                     "$(" * 200, "\f", "\v", "\u00a0", "a\u2028b", "\0", "echo \f x", "<<A <<B\n1\nA\n2\nB\ngit status"):
             with self.subTest(text=text[:20]):
                 self.assertIsNone(guard.problem("pr-checks", "Bash", {"command": text}))
 
@@ -185,6 +191,7 @@ class AgentGuard(unittest.TestCase):
         self.assertEqual(run("pr-checks", "Bash", {"command": "git push"}).returncode, 0)
         unreadable = subprocess.run([sys.executable, SCRIPT], input="", text=True, capture_output=True)
         self.assertEqual(unreadable.returncode, 1, "exit 2 would block every call")
+        self.assertEqual(run("pr-checks", "Bash", {"command": "$(" * 20000}).returncode, 2, "too deep to check")
 
     def test_plugin_prefix(self):
         push = {"command": "git push --force"}

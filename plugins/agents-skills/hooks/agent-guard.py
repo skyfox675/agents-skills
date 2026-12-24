@@ -46,6 +46,7 @@ class Reader:
 
     def __init__(self, text):
         self.text, self.at, self.commands, self.heredocs = text, 0, [], []
+        self.unclosed = False  # a quote that never ends, so what follows it can't be trusted
         while self.at < len(text):
             self.script(None)
 
@@ -63,7 +64,7 @@ class Reader:
             if closer and self.text[self.at] == closer:
                 self.at += 1
                 return
-            heredoc = self.take(r"<<-?[ \t]*(?!<)(['\"]?)([\w.-]+)\1")
+            heredoc = self.take(r"<<-?[ \t]*(?!<)(['\"]?)\\?([\w.-]+)\1")
             if heredoc:
                 self.heredocs.append((heredoc.group(2), command))
             elif self.take(r"\n"):
@@ -88,13 +89,17 @@ class Reader:
     def word(self, closer):
         word = ""
         while self.at < len(self.text) and self.text[self.at] != closer:
-            quoted = self.take(r"'([^']*)'?")
+            quoted = self.take(r"\$'((?:[^'\\]|\\.)*)(')?") or self.take(r"'([^']*)(')?")
             if quoted:
                 word += quoted.group(1)
-            elif self.take(r'"'):
-                while self.at < len(self.text) and not self.take(r'"'):
+                self.unclosed |= not quoted.group(2)
+            elif self.take(r'\$?"'):
+                while not self.take(r'"'):
+                    if self.at >= len(self.text):
+                        self.unclosed = True
+                        break
                     word += self.piece()
-            elif re.match(r"[\s;&|()<>]", self.text[self.at]):
+            elif re.match(r"[ \t\r\n;&|()<>]", self.text[self.at]):
                 break
             else:
                 word += self.piece()
@@ -102,7 +107,7 @@ class Reader:
 
     def piece(self):
         """Read one character of a word, or a whole command substitution."""
-        if self.take(r"\$\((?!\()"):
+        if self.take(r"\$\("):  # $(( too: it can be a subshell, and reading sums as commands is harmless
             self.script(")")
             return "$()"
         if self.take(r"`"):
@@ -120,9 +125,17 @@ class Reader:
         self.heredocs = []
 
 
+def simple_commands(text):
+    reader = Reader(text)
+    yield from reader.commands
+    if reader.unclosed:
+        for line in text.split("\n"):
+            yield from Reader(line).commands
+
+
 def programs(text):
     """Yield (program, arguments) for each git, gh and aws call, wrapped ones included."""
-    for command in Reader(text).commands:
+    for command in simple_commands(text):
         while command and re.match(r"\w+=", command[0]):
             command = command[1:]
         if not command or os.path.basename(command[0]) in PRINTERS:
@@ -216,7 +229,7 @@ def aws_problem(agent, args):
         return None
     args = after_options(args, AWS_VALUE_OPTIONS)
     rest = after_options(args[1:], AWS_VALUE_OPTIONS) or [""]
-    operation, args = rest[0], rest[1:]
+    operation = rest[0]
     if (AWS_SECRETS.match(operation) or has(args, "--with-decryption")
             or (operation.startswith("get-parameter") and any(a.startswith("--cli-input") for a in args))
             or (operation == "get" and any(re.search("secret|token", a) for a in args))):
@@ -256,7 +269,10 @@ def main():
         return 1
     if not agent.startswith(prefix):
         return 0
-    reason = problem(agent[len(prefix):], tool, tool_input)
+    try:
+        reason = problem(agent[len(prefix):], tool, tool_input)
+    except RecursionError:
+        reason = "this command is nested too deeply to check. Split it into simpler ones."
     if reason:
         print("Blocked by agent-guard: " + reason, file=sys.stderr)
         return 2
