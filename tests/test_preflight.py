@@ -1,0 +1,199 @@
+"""The pre-flight script, run in small invented repos with stand-ins for every tool it asks. Run with: make test"""
+import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILLS = os.path.join(ROOT, ".claude", "skills")
+SCRIPT = os.path.join(SKILLS, "pre-flight", "scripts", "preflight.py")
+
+sys.dont_write_bytecode = True
+
+
+def module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+preflight = module(SCRIPT, "preflight")
+project = module(os.path.join(SKILLS, "project-init", "scripts", "project.py"), "project")
+
+GOOD = {
+    "gh": """case "$*" in
+        "auth status") echo "Token scopes: 'repo', 'workflow'";;
+        "repo view"*) echo WRITE;;
+        "api rate_limit"*) echo 4900;;
+        "label list"*) printf 'agent-claimed\\ndo-not-dispatch\\nready-to-dispatch\\n';;
+        esac""",
+    "claude": """case "$*" in
+        --version) echo "2.1.358 (Claude Code)";;
+        "mcp list") echo "playwright: npx -y @playwright/mcp - ✔ Connected"
+                    echo "atlassian: https://example.invalid (HTTP) - ✔ Connected";;
+        esac""",
+    "aws": """case "$*" in *list-profiles) echo library-dev;; *) echo '{"Account": "000000000000"}';; esac""",
+    "node": "echo v24.1.0", "npm": "echo 11.0.0", "jq": "echo jq-1.7", "curl": "echo curl 8.7.1", "rg": "echo ripgrep 15.1.0", "brew": "exit 0",
+    "docker": "echo running", "op": "echo '[{}]'",
+}
+
+
+class PreFlight(unittest.TestCase):
+    def setUp(self):
+        self.box = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.box)
+        self.bin, self.home, self.repo = (os.path.join(self.box, n) for n in ("bin", "home", "library"))
+        for folder in (self.bin, os.path.join(self.home, ".claude"), self.repo):
+            os.makedirs(folder)
+        for real in ("git", "python3", "sh"):
+            os.symlink(shutil.which(real), os.path.join(self.bin, real))
+        for name, script in GOOD.items():
+            self.stand_in(name, script)
+        self.env = {"PATH": self.bin, "HOME": self.home, "GIT_CONFIG_NOSYSTEM": "1"}
+        self.write("home/.claude/settings.json", json.dumps({"permissions": {"defaultMode": "auto"}}))
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+
+    def stand_in(self, name, script):
+        path = os.path.join(self.bin, name)
+        with open(path, "w") as file:
+            file.write("#!/bin/sh\n" + script + "\n")
+        os.chmod(path, 0o755)
+
+    def write(self, path, text=""):
+        path = os.path.join(self.box, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as file:
+            file.write(text)
+
+    def git(self, *arguments):
+        subprocess.run(["git", "-C", self.repo, *arguments], check=True, env=dict(self.env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def answers(self, **answers):
+        self.write("library/.claude/project-tools.json", json.dumps(answers))
+
+    def fly(self, *arguments, **env):
+        self.git("add", "-A")
+        done = subprocess.run([sys.executable, SCRIPT, *arguments], cwd=self.repo, env=dict(self.env, **env), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return done.stdout
+
+    def assertLight(self, output, light, words):
+        self.assertRegex(output, r"%s %s" % (light, re.sub(" ", r" +", words)))
+
+    def test_all_good(self):
+        self.answers(cloud=["aws"], runs_on=["docker"], secrets=["1password"], issues=["jira"], browser=["playwright"], aws_profiles=["library-dev"])
+        output = self.fly()
+        for words in ("jira MCP connected", "aws library-dev signed in", "docker running", "1password set up", "playwright connected",
+                      "sub-agents 64 at once", "depth 3 levels", "project tools set"):
+            self.assertLight(output, "🟢", words)
+        self.assertNotIn("🔴", output)
+
+    def test_lost_logins_are_red_with_the_command_that_fixes_them(self):
+        self.answers(cloud=["aws"], aws_profiles=["library-dev"], logins=["auth0"])
+        self.stand_in("aws", """case "$*" in *sts*) echo "Token has expired" >&2; exit 255;; *sso_session*) echo library;; esac""")
+        self.stand_in("auth0", "echo 'Not logged in. Try auth0 login.'")
+        output = self.fly()
+        self.assertLight(output, "🔴", "aws library-dev login expired")
+        self.assertIn("🔴 FIX   aws sso login --profile library-dev", output)
+        self.assertLight(output, "🔴", "auth0 not signed in")
+
+    def test_goes_by_the_files_without_answers_and_by_the_answers_with_them(self):
+        self.write("library/infra/main.tf", 'provider "aws" {}')
+        self.write("library/Dockerfile")
+        output = self.fly()
+        self.assertLight(output, "🔴", "terraform missing")
+        self.assertLight(output, "🟢", "aws signed in")
+        self.assertIn("/project-init", output)
+        self.answers(cloud=[], runs_on=[])
+        output = self.fly()
+        self.assertNotRegex(output, "aws|docker")
+
+    def test_installs_are_one_line(self):
+        for name in ("jq", "node"):
+            os.remove(os.path.join(self.bin, name))
+        self.write("library/package.json", "{}")
+        self.assertIn("🔴 FIX   brew install node jq", self.fly())
+
+    def test_a_pinned_version(self):
+        self.write("library/package.json", "{}")
+        self.write("library/.nvmrc", "22\n")
+        self.assertLight(self.fly(), "🟡", "node 24.1.0, repo wants 22")
+
+    def test_the_checkout_behind_its_remote(self):
+        for step in (["commit", "-q", "--allow-empty", "-m", "one"], ["clone", "-q", "--bare", self.repo, self.box + "/github.git"],
+                     ["remote", "add", "origin", self.box + "/github.git"], ["commit", "-q", "--allow-empty", "-m", "two"],
+                     ["push", "-q", "origin", "main"], ["reset", "-q", "--hard", "HEAD~1"]):
+            self.git(*step)
+        output = self.fly()
+        self.assertLight(output, "🟡", "main 1 commit behind origin")
+        self.assertIn("git pull --ff-only", output)
+        self.assertLight(output, "🟢", "gh signed in, can push")
+        self.stand_in("gh", "exit 1")
+        self.assertLight(self.fly(), "🔴", "gh not signed in")
+
+    def test_claude_limits(self):
+        self.write("home/.claude/settings.json", json.dumps({"env": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4"}, "disableAllHooks": True}))
+        output = self.fly(CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="1")
+        for words in ("sub-agents 4 at once", "depth 1 level", "permissions asks before commands", "hooks turned off"):
+            self.assertLight(output, "🟡", words)
+
+    def test_secrets_and_repo_text_stay_out(self):
+        self.answers(env=["LOANS_KEY", "MISSING_KEY"], cloud=["aws"], aws_profiles=["x; rm -rf ~", "$(id)"], checks=[{"panel": "LOGINS", "name": "x", "run": "touch ran"}])
+        self.stand_in("op", "echo '[{\"email\": \"reader@example.invalid\"}]'")
+        output = self.fly(LOANS_KEY="hunter2")
+        self.assertLight(output, "🟢", "LOANS_KEY set")
+        self.assertLight(output, "🔴", "MISSING_KEY not set")
+        self.assertNotRegex(output, r"hunter2|reader@|rm -rf|\$\(id\)|000000000000")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "ran")), "commands from the repo are never run")
+
+    def test_a_command_that_hangs(self):
+        began = preflight.time.time()
+        self.assertEqual(preflight.run(["sh", "-c", "sleep 30 & sleep 30"], 0.3), (124, ""))
+        self.assertLess(preflight.time.time() - began, 5)
+
+    def test_results_from_the_session(self):
+        self.answers(browser=["claude-in-chrome"])
+        output = self.fly("--add", "browser|claude-in-chrome|ok|available", "--add", "issues|teamwork graph|warn|not \x1b[31moffered|ask the admin")
+        self.assertLight(output, "🟢", "claude-in-chrome available")
+        self.assertLight(output, "🟡", "teamwork graph not offered")
+        self.assertNotIn("any browser", output)
+        for wrong in ("browser|x|fine|y", "kitchen|x|ok|y", "browser|x"):
+            done = subprocess.run([sys.executable, SCRIPT, "--add", wrong], cwd=self.repo, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            self.assertEqual(done.returncode, 2, wrong)
+
+    def test_the_frames_line_up(self):
+        self.answers(cloud=["aws"], aws_profiles=["a-very-long-profile-name-for-a-library"], logins=["a-login-with-a-long-name"])
+        for style in ("panels", "color"):
+            output = re.sub(r"\x1b\[[\d;]*m", "", self.fly("--style", style, *(["--add", "claude|x|ok|" + "long " * 20])))
+            for line in output.split("\n"):
+                if line[:1] in "╭│╰" and line:
+                    self.assertEqual(preflight.wide(re.match(r"[╭│╰].*?[╮│╯](?=  |$)", line).group(0)), 42, line)
+
+    def test_the_table(self):
+        output = self.fly("--style", "table", "--add", "claude|a/b|ok|x\\y")
+        self.assertRegex(output, r"(?m)^\| 🟢 \| \*\*SHELL\*\* \| .*jq 1\.7")
+        self.assertNotIn("╭", output)
+
+    def test_found(self):
+        self.write("library/.github/workflows/ci.yml", "on: push")
+        self.write("library/db.tpl", "op://library/db/password")
+        self.git("remote", "add", "origin", "https://github.com/library/loans.git")
+        found = json.loads(self.fly("--found"))
+        self.assertEqual([found[k] for k in ("code_host", "issues", "ci", "secrets", "cloud")], [["github"], ["github"], ["github-actions"], ["1password"], []])
+
+
+class Topics(unittest.TestCase):
+    def test_both_scripts_and_the_skill_name_the_same_tools(self):
+        self.assertEqual(preflight.TOPICS, list(project.TOPICS))
+        with open(os.path.join(SKILLS, "project-init", "SKILL.md")) as file:
+            rows = re.findall(r"^\| `(\w+)` \| [^|]+\?[^|]*\| ([^|]+) \|", file.read(), re.M)
+        self.assertEqual({topic: re.findall(r"`([^`]+)`", names) for topic, names in rows},
+                         {topic: [name for t, name, _, _ in preflight.TOOLS if t == topic] for topic in preflight.TOPICS})
+
+    def test_every_login_check_belongs_to_a_tool(self):
+        self.assertLessEqual(set(preflight.LOGINS), {name for _, name, _, _ in preflight.TOOLS})
+
+
+if __name__ == "__main__":
+    unittest.main()

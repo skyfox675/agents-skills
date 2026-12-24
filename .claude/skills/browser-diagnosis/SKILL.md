@@ -14,7 +14,7 @@ Front-end symptoms often can't be root-caused from code alone — the answer is 
 3. **Cypress MCP** — same idea via a Cypress/Playwright-core runner with ARIA snapshots and network intercept.
 4. **Chrome DevTools MCP** — strong for network/console/performance inspection.
 
-Use the first one that's connected. If **none** is available: don't fake it — give the operator the exact repro steps to run and ask them to paste the failing request/response and console output, or file with code-only evidence and mark the browser-derived claims unverified. Say which.
+If the project names a browser for agents (the "Project tools" block in its CLAUDE.md or AGENTS.md, set by `/project-init`), its order goes before this one. Use the first one that's connected. If **none** is available: don't fake it — give the operator the exact repro steps to run and ask them to paste the failing request/response and console output, or file with code-only evidence and mark the browser-derived claims unverified. Say which.
 
 ## Capability map (do the same step on any MCP)
 

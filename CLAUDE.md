@@ -53,6 +53,8 @@ Because Kiro, OpenCode and Codex read the **identical** skill format, `.kiro/ski
 
 The Cursor, Copilot and Codex copies are **generated** from the Claude source — after editing any `.claude/commands/*.md`, run `make sync-commands` (or `python3 scripts/sync-commands.py`) to regenerate them; `make check-commands` exits non-zero if they've drifted (wire it into CI / a pre-commit hook). Never hand-edit the mirrors. The script also prunes mirrors whose source command was renamed or deleted.
 
+**Project defaults have one home.** `/project-init` stores a project's tools and placeholder values in `.claude/project-tools.json` and mirrors them into a marked block in `CLAUDE.md`/`AGENTS.md`; `/pre-flight` checks a computer against them. A new skill that needs a project value lists it under "Project bindings" and relies on that block. A new tool goes into the `TOOLS` and `LOGINS` tables of `pre-flight/scripts/preflight.py` and the topic table in `project-init/SKILL.md`; `make test` checks that they agree.
+
 ## Model selection policy
 
 Model spend is **tiered** and Anthropic-first for reasoning. Full task→tier matrix + per-platform model IDs: [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md).

@@ -46,6 +46,8 @@ Author content once (canonically under `.claude/`) and expose it to the other to
 - **GitHub Copilot (VS Code)** — `.github/prompts/<name>.prompt.md` (frontmatter `description`/`argument-hint`/`agent`; `${input:args}`). Copilot CLI does not support custom commands yet.
 - **Codex** — `.codex/prompts/<name>.md` (frontmatter `description`/`argument-hint`; `$ARGUMENTS`). Copied to `~/.codex/prompts/`, run as `/prompts:<name>`. Deprecated upstream in favour of skills.
 
+**Project defaults have one home.** `/project-init` stores a project's tools and placeholder values in `.claude/project-tools.json` and mirrors them into a marked block in `CLAUDE.md`/`AGENTS.md`; `/pre-flight` checks a computer against them. A new skill that needs a project value lists it under "Project bindings" and relies on that block. A new tool goes into the `TOOLS` and `LOGINS` tables of `pre-flight/scripts/preflight.py` and the topic table in `project-init/SKILL.md`; `make test` checks that they agree.
+
 ## Model selection policy
 
 Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md):

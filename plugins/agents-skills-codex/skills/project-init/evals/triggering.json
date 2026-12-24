@@ -1,0 +1,10 @@
+[
+  {"query": "/project-init", "should_trigger": true, "expected": "project-init", "note": "By name."},
+  {"query": "Set this repo up for the agents: we use Bitbucket, Jenkins and Vault.", "should_trigger": true, "expected": "project-init", "note": "First setup with answers given."},
+  {"query": "We moved CI to CircleCI, make sure the agents know.", "should_trigger": true, "expected": "project-init", "note": "Changing one answer."},
+  {"query": "Agents keep opening Playwright. I want them to use my Chrome in this project.", "should_trigger": true, "expected": "project-init", "note": "A browser preference."},
+
+  {"query": "Am I logged in to everything the agents need?", "should_trigger": false, "expected": "pre-flight", "note": "Checking the computer."},
+  {"query": "Write a CLAUDE.md that explains this codebase.", "should_trigger": false, "expected": null, "note": "The built-in /init."},
+  {"query": "Allow gh commands without asking.", "should_trigger": false, "expected": null, "note": "A permission setting."}
+]

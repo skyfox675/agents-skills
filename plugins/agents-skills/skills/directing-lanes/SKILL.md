@@ -69,7 +69,7 @@ At each check, run `status` and act on the lanes in the prompt:
 |---|---|
 | `running` | nothing |
 | `needs you` | give the operator the lane, the reason and `claude attach <id>`. Never answer for them. |
-| `failed`, `ended`, `no process` | start it again, once. If it is down again at the next check, leave it and report `claude logs <id>`. |
+| `failed`, `ended`, `no process` | start it again, once. If it is down again at the next check, leave it and report `claude logs <id>`. If it failed on a login or a missing command, offer the `pre-flight` skill. |
 | `stopped` | someone stopped it. Leave it, say so once, and offer to start it again. |
 
 When every lane is running, answer with one line. `spec-init` ends when it is done; never restart it.
