@@ -271,6 +271,16 @@ def ripgrep(repo):
     return [missing("SHELL", "rg", "rg", "warn")]
 
 
+def yq(repo):
+    """Agents read YAML with the Go program, version 4. The Python one has the same name and other options."""
+    if not shutil.which("yq"):
+        return [missing("SHELL", "yq", "yq", "warn")]
+    version = run(["yq", "--version"])[1]
+    if re.match(r"yq\b.* version ", version) and not older(number(version), "4"):
+        return [item("SHELL", "yq", "ok", number(version) or "installed")]
+    return [item("SHELL", "yq", "warn", "not version 4 of the Go one", "replace yq with github.com/mikefarah/yq")]
+
+
 def brew(repo):
     if sys.platform != "darwin":
         return []
@@ -573,7 +583,7 @@ def agent_skills(repo):
 
 def survey(repo):
     checks = [lambda c=c: tool("CODE", c, repo) for files, c in CODE if repo.uses(files)]
-    checks += [lambda c=c: tool("SHELL", c, repo) for c in ("jq", "curl")]
+    checks += [lambda: tool("SHELL", "jq", repo), lambda: yq(repo), lambda: tool("SHELL", "curl", repo)]
     if not repo.uses(["*.py"]):
         checks.append(lambda: tool("SHELL", "python3", repo))  # scripts inside the skills use it
     checks += [lambda t=t: logins(repo, t) for t in ("code_host", "ci", "cloud", "runs_on", "secrets", "logins")]

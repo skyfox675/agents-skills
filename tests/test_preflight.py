@@ -31,7 +31,7 @@ GOOD = {
                     echo "atlassian: https://example.invalid (HTTP) - ✔ Connected";;
         esac""",
     "aws": """case "$*" in *list-profiles) echo library-dev;; *) echo '{"Account": "000000000000"}';; esac""",
-    "node": "echo v24.1.0", "npm": "echo 11.0.0", "jq": "echo jq-1.7", "curl": "echo curl 8.7.1", "rg": "echo ripgrep 15.1.0", "brew": "exit 0",
+    "node": "echo v24.1.0", "npm": "echo 11.0.0", "jq": "echo jq-1.7", "yq": "echo 'yq (https://github.com/mikefarah/yq/) version v4.55.1'", "curl": "echo curl 8.7.1", "rg": "echo ripgrep 15.1.0", "brew": "exit 0",
     "docker": "echo running", "op": "echo '[{}]'",
 }
 
@@ -114,6 +114,21 @@ class PreFlight(unittest.TestCase):
             os.remove(os.path.join(self.bin, name))
         self.write("library/package.json", "{}")
         self.assertIn("🔴 FIX   brew install node jq", self.fly())
+
+    def test_the_programs_that_read_json_and_yaml(self):
+        output = self.fly()
+        self.assertLight(output, "🟢", "jq 1.7")
+        self.assertLight(output, "🟢", "yq 4.55.1")
+        for other in ("printf 'yq 4.4.5\\njq version could not be determined\\n'", "echo yq version 3.4.1", "exit 1"):
+            self.stand_in("yq", other)
+            output = self.fly()
+            self.assertLight(output, "🟡", "yq not version 4 of the Go one")
+            self.assertIn("🟡 SOON  replace yq with github.com/mikefarah/yq", output)
+        for name in ("jq", "yq"):
+            os.remove(os.path.join(self.bin, name))
+        output = self.fly()
+        self.assertIn("🔴 FIX   brew install jq", output)
+        self.assertIn("🟡 SOON  brew install yq", output)
 
     def test_a_pinned_version(self):
         self.write("library/package.json", "{}")
