@@ -40,7 +40,7 @@ while all three properties hold:
 3. Output is a single contract line validatable at a glance.
 
 If a recon brief violates any property — e.g. it also asks the agent to
-rewrite the issue body — escalate that dispatch to `<default-model>`.
+rewrite the issue body — escalate that dispatch to `<workhorse-model>`.
 
 ## Sandbox: allowed and forbidden operations
 
@@ -151,5 +151,8 @@ Copy `references/recon-brief.md` verbatim at dispatch time, filling `<>`
 placeholders — paraphrased briefs drift; an identical template makes
 cheap-model fan-out safe and results comparable.
 
-Label bootstrap (the `<triage-labels>`, `<lane-labels>`, etc. used above) is
-provisioned by the gh-issue-labels skill's `scripts/bootstrap-labels.sh`.
+Of the labels used above, the gh-issue-labels skill's
+`scripts/bootstrap-labels.sh` creates only `ready-to-dispatch`. Create the others
+(`needs-spec-input`, `blocked`, `<lane-labels>`, `<priority-labels>`) once per repo
+with `gh label create <name>`, before the first recon: `gh issue edit --add-label`
+fails on a label that doesn't exist.

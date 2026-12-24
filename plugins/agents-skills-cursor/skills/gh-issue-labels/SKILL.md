@@ -51,7 +51,7 @@ but the string comparison in jq is not.
 | --- | --- | --- | --- | --- |
 | `agent-model:<workhorse-model>` | Issues | Operator | Orchestrator, at dispatch | Pin this issue to the workhorse model (defends against future default changes) |
 | `agent-model:<premium-model>` (one label per premium model) | Issues | Operator only | Orchestrator, at dispatch | Authorize AND force the premium model — counts as the operator's explicit instruction |
-| `agent-effort:low\|medium\|high\|max` | Issues | Operator | Orchestrator, at dispatch | Effort level; passed as `effort` on the `Agent` call, or as a prose directive where the tool has no such setting |
+| `agent-effort:low\|medium\|high\|xhigh\|max` | Issues | Operator | Orchestrator, at dispatch | Effort level; passed as `effort` on the `Agent` call, or as a prose directive where the tool has no such setting |
 | `agent-claimed` | Issues | Orchestrator | Every orchestrator/operator | Active lock: this issue is being worked. Always paired with assignee + parseable lock comment (gh-issue-locking skill) |
 | `do-not-dispatch` | Issues | Operator only | Every orchestrator | Hard hold: never claim, never dispatch, never recon-into-implementation. Operator removes it when the hold lifts |
 | `do-not-rebase` | PRs | Orchestrator or operator | `<auto-rebase-automation>` | Skip auto-rebase for this PR to stop CI-cancellation starvation |
@@ -157,6 +157,7 @@ prompt instead (the dispatching-subagents skill owns the full prompt template):
 | Label | Directive to include in the dispatch prompt |
 | --- | --- |
 | `agent-effort:max` | "Work at maximum effort: be exhaustive, verify every acceptance criterion, do not take shortcuts." |
+| `agent-effort:xhigh` | "Work very carefully: verify each acceptance criterion and its edge cases." |
 | `agent-effort:high` | "Work carefully and multi-step: verify each acceptance criterion before moving on." |
 | `agent-effort:medium` | Normal multi-step work — no special directive needed beyond the standard brief. |
 | `agent-effort:low` | "This is a quick, mechanical change — keep it minimal." |
@@ -204,12 +205,14 @@ or how confident you are about the fix. Only the operator removes it.
 Why it must be a label and not a comment: comments are prose that a busy orchestrator
 skims past, so "do not implement" in a comment does not stop a sibling orchestrator from
 shipping the PR; a label is machine-readable in the pre-dispatch filter and cannot be
-missed by a correctly written query. Your issue-selection query must exclude both
-`agent-claimed` and `do-not-dispatch`:
+missed by a correctly written query. Your issue-selection query must exclude
+`agent-claimed` and `do-not-dispatch`, and skip issues that wait on an answer or a
+dependency:
 
 ```
 gh issue list --state open --json number,labels,assignees \
-  --jq '[.[] | select((.labels | map(.name) | index("agent-claimed") or index("do-not-dispatch")) | not)]'
+  --jq '[.[] | select(.labels | map(.name)
+    | any(IN("agent-claimed", "do-not-dispatch", "needs-spec-input", "blocked")) | not)]'
 ```
 
 If you discover an issue was dispatched in error against a hold: stop the agent,
@@ -272,8 +275,8 @@ script cannot detect which tier is your cheap model; the convention (no cheap-ti
 label) is your responsibility to enforce by omitting that identifier from the
 argument list.
 
-It creates the full taxonomy with descriptions and colors:
-`agent-model:<each model you pass>`, `agent-effort:{low,medium,high,max}`,
+It creates the agent-control labels with descriptions and colors:
+`agent-model:<each model you pass>`, `agent-effort:{low,medium,high,xhigh,max}`,
 `agent-claimed`, `do-not-dispatch`, `do-not-rebase`, `ready-to-dispatch`.
 
 After bootstrapping, record the bindings table (top of this skill) in the project's

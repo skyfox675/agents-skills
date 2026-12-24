@@ -38,7 +38,7 @@ to them by placeholder; example values are illustrations, not requirements.
 | `<security-label>` | flag for authn/authz/data-isolation/OWASP-class issues | `security` |
 | `<lane-labels>` | shared-surface vs isolated work (hyphenated; no spaces) | `lane-plumbing`, `lane-leaf` |
 | `<component-labels>` | component/subsystem label or Component | `subsystem-auth` |
-| `<triage-labels>` | terminal triage states, label fallback when workflow is locked | `triage-ready-to-dispatch`, `triage-needs-spec-input`, `triage-blocked` |
+| `<triage-labels>` | terminal triage states, label fallback when workflow is locked | `ready-to-dispatch`, `needs-spec-input`, `blocked` |
 | `<claim-label>` / `<hold-label>` | active-work lock (jira-issue-locking) / operator hold (jira-issue-fields); neither applied at filing | `agent-claimed` / `do-not-dispatch` |
 | `<breaking-change-labels>` | CI breaking-change acknowledgment gates, if any | `db-breaking-change-acknowledged` / `api-breaking-change-acknowledged` |
 | `<traceability-scheme>` | requirement-ID format + doc location, if formal traceability exists | writing-specs IDs: requirement `FEAT-LOAN-001.R1`, scenario `FEAT-LOAN-001.R1.S1`, in `specs/` |
@@ -47,7 +47,7 @@ to them by placeholder; example values are illustrations, not requirements.
 | `<subsystem-tiers>` | security-critical (auto-Highest) / core (partial → High) / deferred (auto-stall without logged decisions) | auth/payments vs core feature modules vs deferred/experimental areas… |
 | `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/decisions/` |
 | `<design-source>` | UI source of truth a UI spec must anchor to | `design-system/` folder |
-| `<cheap-model>` / `<default-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
+| `<cheap-model>` / `<workhorse-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
 
 Projects whose workflow cannot be customized use the `<triage-labels>` fallback
 instead of dedicated statuses — be explicit which you use. Projects without

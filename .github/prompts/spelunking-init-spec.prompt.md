@@ -1,6 +1,6 @@
 ---
 description: Map the codebase into living HTML specs. Finds the domains, confirms the type and area codes with you, sends one agent per domain to infer rules with verified file:line evidence, and writes specs/<ID>.html and specs/codes.json. For onboarding to an unknown or changing app. Optional path or domain arguments narrow the scope. Example — /spelunking-init-spec, or /spelunking-init-spec src/payments
-argument-hint: "[path | domain ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]"
+argument-hint: "[path | domain ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]"
 agent: agent
 ---
 
@@ -13,7 +13,7 @@ Arguments: `${input:args}`
 Parse them as:
 
 - Optional **paths or domain names** scoping the dive (no args = the whole repo). Use a path/domain to deep-dive just that area.
-- Optional `model:<tier>` / `effort:<level>`, anywhere — these pin the **recon agents'** tier (default `sonnet`; `opus` for large or tangled codebases).
+- Optional `model:<tier>` / `effort:<level>`, anywhere — these pin the **recon agents'** tier (default `sonnet`; use `opus` only when the operator asks for it, for example on a large or tangled codebase).
 
 Example: `/spelunking-init-spec` (whole app) · `/spelunking-init-spec src/payments billing` (scoped)
 

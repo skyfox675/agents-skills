@@ -1,6 +1,6 @@
 ---
 description: Groom GitHub issues that are not ready for development. Takes one or more issue numbers, asks the lead about intent, scope and direction until at least 90% certain, then fills the body in the six-section format. Never changes existing acceptance criteria unless asked. Rerun after the lead answers. Example — /gh-issue-groom 530 531
-argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
+argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 ---
 
 # /gh-issue-groom — groom a story to ≥90% intent before tech review

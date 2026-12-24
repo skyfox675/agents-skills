@@ -89,6 +89,8 @@ create_label "agent-effort:medium" "bfd4f2" \
   "Normal multi-step work — dispatch at medium effort"
 create_label "agent-effort:high" "f9d0c4" \
   "Careful multi-step work — dispatch at high effort"
+create_label "agent-effort:xhigh" "e99695" \
+  "Very careful work — dispatch at xhigh effort"
 create_label "agent-effort:max" "d93f0b" \
   "Maximum thoroughness — dispatch at max effort"
 

@@ -16,9 +16,9 @@ explicit which you use:
 
 | Terminal state | Mandatory companions | Must NOT have |
 |---|---|---|
-| `<jira-ready-status>` / `triage-ready-to-dispatch` | lane label + Priority value | — |
-| `<jira-needs-input-status>` / `triage-needs-spec-input` | a multiple-choice question comment | lane label or Priority |
-| `<jira-blocked-status>` / `triage-blocked` | a comment naming the dependency | the ready status/label |
+| `<jira-ready-status>` / `ready-to-dispatch` | lane label + Priority value | — |
+| `<jira-needs-input-status>` / `needs-spec-input` | a multiple-choice question comment | lane label or Priority |
+| `<jira-blocked-status>` / `blocked` | a comment naming the dependency | the ready status/label |
 
 Encoding state in status (or labels) makes the queue queryable with one
 `searchJiraIssuesUsingJql` call and readable by multiple operators without
@@ -37,13 +37,13 @@ Cheap models ship subtle errors on open-ended work; they are safe only when
 the blast radius is capped and the task is mechanical. Recon qualifies only
 while all three properties hold:
 
-1. Tool access hard-restricted: read-only repo access plus label/comment
-   mutations on a single issue.
+1. Tool access hard-restricted: read-only repo access plus label, Priority
+   and comment mutations on a single issue.
 2. Decision tree concrete and short (five rules, stop at first match).
 3. Output is a single contract line validatable at a glance.
 
 If a recon brief violates any property — e.g. it also asks the agent to
-rewrite the issue description — escalate that dispatch to `<default-model>`.
+rewrite the issue description — escalate that dispatch to `<workhorse-model>`.
 
 ## Sandbox: allowed and forbidden operations
 
@@ -54,7 +54,7 @@ getJiraIssue PROJ-123                         # title, description, labels, stat
 searchJiraIssuesUsingJql "project = <jira-project-key> AND ..."   # open issues / dedupe
 git grep …   # plus git log — read-only repo queries
 gh pr list --state open --search "PROJ-123"   # GitHub PRs cross-referencing the key
-editJiraIssue PROJ-123  (add/remove label only, this issue)
+editJiraIssue PROJ-123  (add/remove label, set Priority; no other field; this issue)
 addCommentToJiraIssue PROJ-123 "…"
 transitionJiraIssue PROJ-123 → terminal triage status  (this issue only)
 ```
@@ -101,7 +101,7 @@ Stop-at-first-match keeps the task inside a cheap model's reliability envelope.
    per `<subsystem-tiers>` OR the text mentions `<crown-jewel-invariant>` OR
    it is a bug with severity high/critical. High if partially implemented AND in
    a core-tier subsystem. Medium otherwise.
-5. **CLEAR** → move to `<jira-ready-status>` (or add `triage-ready-to-dispatch`).
+5. **CLEAR** → move to `<jira-ready-status>` (or add `ready-to-dispatch`).
    Done.
 
 ## Spec-stall comments are multiple-choice, never open-ended
@@ -125,7 +125,7 @@ Reply with `(a)` / `(b)` / `(c) <your answer>`. The orchestrator will re-run
 recon and dispatch.
 ```
 
-Then move to `<jira-needs-input-status>` (or add `triage-needs-spec-input`) and
+Then move to `<jira-needs-input-status>` (or add `needs-spec-input`) and
 STOP — no lane label or Priority.
 
 ## Output contract and orchestrator validation

@@ -1,6 +1,6 @@
 ---
 description: Technical recon of groomed GitHub issues, for a lead sizing work before any code is written. Takes one or more issue numbers and sends one read-only agent per issue to trace the ask into the code, then posts a verified approach, a level-of-effort estimate, risks and split advice, and moves the issue to a dev-vetted state. Example — /gh-issue-recon 412 415 418 model:opus
-argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
+argument-hint: <issue#> [issue# ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 allowed-tools: Bash(gh issue view:*), Bash(gh issue edit:*), Bash(gh issue comment:*), Bash(gh issue list:*), Bash(gh label list:*), Bash(gh pr list:*), Bash(gh search:*)
 ---
 
@@ -27,7 +27,7 @@ The **technical-recon** skill is the protocol — the read-only sandbox, the fin
 
 3. **Clarify direction to ≥90% before sizing.** Each agent investigates first, then for any ambiguity that materially changes approach/scope/LoE, gets the lead's direction until ≥90% confident (per the technical-recon skill). A fanned-out sub-agent has no interactive question tool, so it asks via **emoji-answerable comments** — one comment per question, each option tagged with a reaction emoji the lead clicks, within GitHub's eight allowed reactions (👍 👎 😄 🎉 😕 ❤️ 🚀 👀), and a one-line legend at the bottom of each comment saying which emoji does what. It then sets `needs-spec-input` and stops **without guessing an LoE**. The lead reacts (or replies) and reruns this command to continue; on rerun the agent reads those reactions and resumes. (If the run does have an interactive ask-question tool, it asks there and continues in the same pass.)
 
-4. **When ≥90%, each agent posts findings and verdicts its issue**: one findings comment via `gh issue comment`, then set the LoE field and one verdict via the gh-issue-labels taxonomy — `ready-to-dispatch` (dev-vetted) or `blocked` (a dependency is open). It also applies the recommended `agent-model:`/`agent-effort:`/lane labels for the eventual implementation dispatch — but a premium model stays a recommendation unless the lead authorizes it (premium labels are operator-gated).
+4. **When ≥90%, each agent posts findings and verdicts its issue**: one findings comment via `gh issue comment`, then set the LoE field and one verdict via the gh-issue-labels taxonomy — `ready-to-dispatch` (dev-vetted) or `blocked` (a dependency is open). It also applies the lane label. The model and effort for the eventual implementation dispatch stay recommendations in the comment: the `agent-model:`/`agent-effort:` labels are the operator's to set.
 
 5. **Verify, don't trust.** For each returned `TECH-RECON` line, confirm the comment and labels actually landed (`gh issue view <N> --json labels,comments`) — agents can report a verdict without performing the mutation.
 

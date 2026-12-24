@@ -5,7 +5,7 @@ Arguments: the text you type after the command
 Parse them as:
 
 - The first token (or quoted phrase) is the **breadcrumb** — a UI path (`Settings > Billing > Invoice row`), a route (`/dashboard`), a component or object name, or a file path.
-- Optional `model:<tier>` and `effort:<level>` tokens may appear **anywhere** in the arguments. Strip them out before reading the rest. Valid tiers/levels come from the jira-issue-fields skill's taxonomy (model: `sonnet` | `opus` | `fable`; effort: `low` | `medium` | `high` | `max`, adjusted to the project's bound model lineup). An unrecognized value is a typo — warn the operator and file without that label rather than inventing one.
+- Optional `model:<tier>` and `effort:<level>` tokens may appear **anywhere** in the arguments. Strip them out before reading the rest. Valid tiers/levels come from the jira-issue-fields skill's taxonomy (model: `sonnet` | `opus` | `fable`; effort: `low` | `medium` | `high` | `xhigh` | `max`, adjusted to the project's bound model lineup). An unrecognized value is a typo — warn the operator and file without that label rather than inventing one.
 - Everything else is the **description** of the problem as the operator experienced it.
 
 Example: `/jira-issue "Settings > Billing > Invoice row" clicking an invoice opens a 404 model:opus effort:high`

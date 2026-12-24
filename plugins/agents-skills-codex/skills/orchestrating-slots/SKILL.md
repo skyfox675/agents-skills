@@ -17,7 +17,7 @@ Operator logins are never hardcoded: resolve yours at runtime with `ME=$(gh api 
 
 ## The slot model
 
-- **A slot is one concurrent unit of agent work**: an implementer dispatch, a rescue, a review-thread sweep, a recon dispatch. The operator sets N via `<slot-count>`; default 2–3 when unstated.
+- **A slot is one concurrent unit of agent work**: an implementer dispatch, a rescue, a review-thread sweep. Recon agents take no slot: they only read the repo and open no PR, and "Keeping the queue fed" caps them. The operator sets N via `<slot-count>`; default 2–3 when unstated.
 - **A slot is held from claim-lock placement until the PR is somebody else's job.** If the `pr-checks` and `pr-comments` lanes run on the repo, the slot frees as soon as the PR is open and verified. If they don't, you drive the PR yourself, so it holds the slot until it closes. Either way the claim lock stays until the PR closes.
 - **Lanes split risk.** Leaf work (low conflict risk — isolated features, single-surface fixes) fills autonomously up to its cap. Plumbing work (shared infrastructure, high conflict risk — CI config, shared schemas, lockfiles) is capped at 1 and dispatched only after an explicit operator `dispatch #N`. That cap counts open PRs, lanes or not: it serializes the changes most likely to conflict. If the operator closes a plumbing PR, detect the close next round, free the slot, and return the issue to the queue.
 - **The operator throttles by chat phrase.** "Keep your slots filled" / "continue more work" authorizes filling to cap. "Drive one PR at a time" / "hold" means back off to 1 in-flight until re-greenlit. Recognizing these phrases removes ambiguity and stops you re-flooding a queue the operator just asked you to drain.
@@ -32,7 +32,7 @@ This order matters: reconcile reality before adding work, so you never dispatch 
 3. **Survey open issues by priority**, excluding anything claimed (`<claim-label>` or any assignee), operator-held (`<hold-label>`), or in any other non-dispatchable state (`blocked`, `needs-spec-input`, and any `<not-dispatchable-labels>`). The triage-state taxonomy is canonical in the issue-filing skill; the exclusion list here must stay in sync with the terminal states defined there:
 
 ```bash
-gh issue list --repo <repo-slug> --state open --sort created --limit 50 \
+gh issue list --repo <repo-slug> --state open --search "sort:created-asc" --limit 50 \
   --json number,title,body,labels,assignees \
   --jq '[.[] | select(
       (.labels | map(.name) | contains(["<claim-label>"]) | not)
@@ -48,7 +48,7 @@ gh pr list --search "Closes #<N>" --state open
 
    The `(.assignees | length == 0)` filter is the multi-operator race guard — triage labels lie (`ready-to-dispatch` persists after a peer claims). Re-verify assignees are empty immediately before each lock; if the race re-check finds an active lock, drop the candidate and take the next rather than contest it. The open-PR probe catches "zombie" issues whose fix is already in flight or merged-but-unclosed.
 4. **Fill slots P0 → P1 → P2**, ascending `createdAt` within tier. Bundle same-surface issues (same page, same module) into a single dispatch — one agent, one worktree, one PR — instead of three agents racing on one file. Lock each issue per the issue-locking skill *before* dispatching; brief per the dispatching-subagents skill.
-5. **Reserve headroom**: keep ~25% of slots (2 of 8) free for inbound events. A fully-saturated orchestrator cannot rescue, sweep, or react, and events always come.
+5. **Reserve headroom**: keep ~25% of slots (2 of 8) free for inbound events. A fully-saturated orchestrator cannot rescue, sweep, or react, and events always come. If the operator gave a dev/rescue/flex split, the split is the headroom: rescue slots stay free for incidents and flex slots are reclaimed next, so hold nothing more back.
 
 ## The event loop (core)
 
@@ -155,7 +155,7 @@ Slot economics: a slot spent on mechanical work is a slot a real fix can't use.
 - Two-agent diagnose-then-implement flows for well-scoped issues — dispatch implementation directly with explicit STOP-and-report triggers in the brief; reserve the two-phase flow for P0 perf/security work with a genuinely unknown root cause.
 - A rescue for a single transient flake on a non-required check, or for an older PR that a currently-merging newer PR will unblock.
 
-**Self-handle (cheap, mechanical):** `gh pr update-branch` for DIRTY PRs; the three-command close-on-merge sequence; trivial additive-append conflicts in shared changelog/learnings files (keep both entries); filing issues from operator reports; push + PR-open for an agent that truncated with committed work in its worktree. CI flake reruns on a dispatched PR belong to the implementing agent, not you.
+**Self-handle (cheap, mechanical):** `gh pr update-branch` for DIRTY PRs; the three-command close-on-merge sequence; trivial additive-append conflicts in shared changelog/learnings files (keep both entries); filing issues from operator reports; push + PR-open for an agent that truncated with committed work in its worktree. CI flake reruns belong to whoever drives the PR: the `pr-checks` lane if it runs, the implementing agent while its brief has it drive the PR, otherwise you.
 
 ## Fixed-cadence alternative
 

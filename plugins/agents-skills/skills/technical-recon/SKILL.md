@@ -37,7 +37,7 @@ Allowed:
 - Read the issue and its comments (`gh issue view` / `getJiraIssue`) — including its own prior recon questions and the lead's answers, on a rerun.
 - Use the interactive ask-question tool, if the run provides one, to clarify direction with the lead (see the next section).
 - Post the findings as ONE comment; when asking, post one emoji-answerable comment per open question (see below). On a rerun, read the reactions on your prior question comments.
-- Set the LoE field and the verdict label/status on that issue (per the control-field skill).
+- Set the LoE field, the lane label and the verdict label/status on that issue (per the control-field skill).
 
 Forbidden — on attempting any, stop and emit `TECH-RECON-ERROR: <what was attempted>`:
 
@@ -88,7 +88,7 @@ The deliverable is a single comment, written so the lead can accept the estimate
 4. **Risks, unknowns, open questions** — what could blow the estimate: hidden coupling, missing test coverage, perf/security/data-isolation concerns, ambiguous spec corners, cited scenarios still marked `assumed` or `problem`. Phrase decisions needed from a human as explicit `**Decision needed: …**` lines.
 5. **Dependencies** — other issues/PRs/infra that must land first (`Depends on <ref>`); if any is open, the verdict is `<blocked-state>`.
 6. **Split recommendation** — if **XL**, or if the work spans the plumbing lane and leaf work, propose the child issues (one theme each) with a one-line scope per child, so the lead can fan them out. Recon proposes; the lead/filing step creates them.
-7. **Dispatch recommendation** — the suggested `model:<tier>` / `effort:<level>` and lane for the eventual implementation dispatch (see the control-field skill). A premium model is a *recommendation* here; the operator still gates the actual spend at dispatch (premium labels are operator-set).
+7. **Dispatch recommendation** — the suggested `model:<tier>` / `effort:<level>` and lane for the eventual implementation dispatch (see the control-field skill). Model and effort are *recommendations* here, in the comment and the contract line. Don't set the `agent-model` or `agent-effort` labels: a dispatcher reads those as the operator's order. Do set the lane label.
 
 Write sections 1, 4, and 6 as natural prose a human reviews — run them through the humanizer skill (see Token discipline). Keep `file:line`, the size token, and the contract line exact.
 
@@ -98,7 +98,7 @@ Recon ends by moving the issue to exactly one state via the control-field skill:
 
 | Verdict | When | State set |
 |---|---|---|
-| **vetted** | Approach is clear, sized, no open decision, no open dependency | `<vetted-state>` + `<loe-field>` + the dispatch-recommendation labels |
+| **vetted** | Approach is clear, sized, no open decision, no open dependency | `<vetted-state>` + `<loe-field>` + the lane label |
 | **needs-spec-input** | A technical decision needs a human (architecture, product, security) before build, OR direction questions are pending the lead's answers (you were below the 90% bar) | `<needs-input-state>` + the questions / `**Decision needed**` comment; NOT `<vetted-state>`. The lead answers in the issue and reruns to continue. |
 | **blocked** | A dependency issue/PR/infra must land first | `<blocked-state>` + the dependency named in the comment |
 

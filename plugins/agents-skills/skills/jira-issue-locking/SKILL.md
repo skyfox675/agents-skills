@@ -49,8 +49,7 @@ The compression to remember: **the comment is the canonical record; the label is
 Once per session, resolve the current user's `accountId` via the Atlassian MCP:
 
 ```
-atlassianUserInfo          → the current account (email, display name)
-lookupJiraAccountId(self)  → OPERATOR = <accountId>
+atlassianUserInfo  → the current account; OPERATOR = its accountId
 ```
 
 Use `OPERATOR` (the `accountId`) everywhere: issue assignee, the `operator=` field in lock comments, PR assignee (sub-agents must self-assign the same operator — see the dispatching-subagents skill), and `assignee = currentUser()` scoping. Do not hardcode an operator roster in docs or scripts: rosters drift, and only the identity resolved from the auth context stays correct. A roster in project bindings is informational only.
@@ -60,7 +59,7 @@ Use `OPERATOR` (the `accountId`) everywhere: issue assignee, the `operator=` fie
 Run this gate immediately before every lock, even if a queue scan minutes ago said the issue was free.
 
 1. **Hold label.** If the issue carries `<hold-label>`, stop. It is operator-held work deliberately reserved for humans. If an agent claimed one in error, stop the agent and revert the claim.
-2. **Assignee must be empty.** Dispatch-readiness signals lie: `triage-ready-to-dispatch` persists after another operator claims, so trusting it double-locks the issue. The assignee field is the only authoritative claim gate; re-verify it is empty (JQL `assignee is EMPTY`, or `getJiraIssue` showing a null `assignee`) immediately before locking, because another operator may have claimed between your scan and now.
+2. **Assignee must be empty.** Dispatch-readiness signals lie: `ready-to-dispatch` persists after another operator claims, so trusting it double-locks the issue. The assignee field is the only authoritative claim gate; re-verify it is empty (JQL `assignee is EMPTY`, or `getJiraIssue` showing a null `assignee`) immediately before locking, because another operator may have claimed between your scan and now.
 3. **Search for an existing lock marker:**
 
 ```

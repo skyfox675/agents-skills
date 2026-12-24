@@ -1,6 +1,6 @@
 ---
 description: Technical recon of groomed Jira issues, for a lead sizing work before any code is written. Takes one or more issue keys and sends one read-only agent per issue to trace the ask into the code, then posts a verified approach, a level-of-effort estimate, risks and split advice, and moves the issue to a dev-vetted state. Example — /jira-issue-recon PROJ-412 PROJ-415 PROJ-418 model:opus
-argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
+argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 allowed-tools: mcp__atlassian__getJiraIssue, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__transitionJiraIssue, mcp__atlassian__getJiraProjectIssueTypesMetadata
 ---
 
@@ -27,7 +27,7 @@ The **technical-recon** skill is the protocol — the read-only sandbox, the fin
 
 3. **Clarify direction to ≥90% before sizing.** Each agent investigates first, then for any ambiguity that materially changes approach/scope/LoE, gets the lead's direction until ≥90% confident (per the technical-recon skill). A fanned-out sub-agent has no interactive question tool, so it asks via **emoji-answerable comments** (`addCommentToJiraIssue`) — one comment per question, each option tagged with a reaction emoji the lead clicks, plus a one-line legend at the bottom of each comment saying which emoji does what. It then sets `needs-spec-input` and stops **without guessing an LoE**. The lead reacts (or replies) and reruns this command to continue; on rerun the agent reads those reactions/replies and resumes. (If the run does have an interactive ask-question tool, it asks there and continues in the same pass.)
 
-4. **When ≥90%, each agent posts findings and verdicts its issue**: one findings comment via `addCommentToJiraIssue`, then record the LoE (`<loe-field>` — a `loe-<size>` label, Story points, or a custom field) and move the issue to one verdict via the jira-issue-fields taxonomy — the dev-vetted status (`ready-to-dispatch`) or `blocked` (a dependency is open) — using `transitionJiraIssue` for status or `editJiraIssue` for labels. It also applies the recommended `agent-model-<tier>` / `agent-effort-<level>` / lane labels for the eventual implementation dispatch — premium stays a recommendation unless the lead authorizes it.
+4. **When ≥90%, each agent posts findings and verdicts its issue**: one findings comment via `addCommentToJiraIssue`, then record the LoE (`<loe-field>` — a `loe-<size>` label, Story points, or a custom field) and move the issue to one verdict via the jira-issue-fields taxonomy — the dev-vetted status (`ready-to-dispatch`) or `blocked` (a dependency is open) — using `transitionJiraIssue` for status or `editJiraIssue` for labels. It also applies the lane label. The model and effort for the eventual implementation dispatch stay recommendations in the comment: the `agent-model-<tier>` / `agent-effort-<level>` labels are the operator's to set.
 
 5. **Verify, don't trust.** For each returned `TECH-RECON` line, confirm the comment and fields/status actually landed (`getJiraIssue`) — agents can report a verdict without performing the mutation.
 

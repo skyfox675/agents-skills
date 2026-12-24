@@ -1,6 +1,6 @@
 ---
 description: File a groomed, dispatchable GitHub issue from a breadcrumb (component/page/object) plus a problem description — recon the code, verify evidence, dedupe, label, file. Optionally pin the dispatch model/effort. Example — /gh-issue "Settings > Billing > Invoice row" clicking an invoice opens a 404 model:opus effort:high
-argument-hint: <breadcrumb> <description of the issue> [model:sonnet|opus|fable] [effort:low|medium|high|max]
+argument-hint: <breadcrumb> <description of the issue> [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 agent: agent
 ---
 
@@ -11,7 +11,7 @@ Arguments: `${input:args}`
 Parse them as:
 
 - The first token (or quoted phrase) is the **breadcrumb** — a UI path (`Settings > Billing > Invoice row`), a route (`/dashboard`), a component or object name, or a file path.
-- Optional `model:<tier>` and `effort:<level>` tokens may appear **anywhere** in the arguments. Strip them out before reading the rest. Valid tiers/levels come from the gh-issue-labels skill's taxonomy (model: `sonnet` | `opus` | `fable`; effort: `low` | `medium` | `high` | `max`, adjusted to the project's bound model lineup). An unrecognized value is a typo — warn the operator and file without that label rather than inventing one.
+- Optional `model:<tier>` and `effort:<level>` tokens may appear **anywhere** in the arguments. Strip them out before reading the rest. Valid tiers/levels come from the gh-issue-labels skill's taxonomy (model: `sonnet` | `opus` | `fable`; effort: `low` | `medium` | `high` | `xhigh` | `max`, adjusted to the project's bound model lineup). An unrecognized value is a typo — warn the operator and file without that label rather than inventing one.
 - Everything else is the **description** of the problem as the operator experienced it.
 
 Example: `/gh-issue "Settings > Billing > Invoice row" clicking an invoice opens a 404 model:opus effort:high`
@@ -30,4 +30,4 @@ The **gh-issue-filing** skill is the protocol — issue anatomy, labels, duplica
 
 5. **Report back**: the issue URL, the labels applied (including any model/effort pins), the evidence anchors cited, and any near-duplicates found in step 2.
 
-If the project's label taxonomy is missing (`gh label list` shows no priority/type or agent-control labels), file the issue unlabeled and tell the operator which labels the bindings expect — the gh-issue-labels skill's `scripts/bootstrap-labels.sh` creates them in one command.
+If the project's label taxonomy is missing (`gh label list` shows no priority/type or agent-control labels), file the issue unlabeled and tell the operator which labels the bindings expect — the gh-issue-labels skill's `scripts/bootstrap-labels.sh` creates the agent-control ones in one command, and `gh label create` adds the type and priority ones.

@@ -195,7 +195,7 @@ The return contract gives the orchestrator a clean handle for completion verific
 
 If two or more selected issues are file-disjoint AND logically independent, dispatch them in the same message with multiple Agent calls so they run concurrently — serial dispatch of independent work wastes wall-clock time.
 
-Default guideline when the operator has not set `<slot-count>`: 3–5 concurrent sub-agents. Above that, the merge pipeline backs up and every merge invalidates the other branches' bases — rebase-thrash cost exceeds the parallelism win. The authoritative cap is operator policy; see the **orchestrating-slots** skill. The cap bounds agents, not processes: each agent multiplies build-tool and test-runner concurrency, so on constrained machines also cap tool-level workers, or the host OOMs. Slot accounting and event-driven refill belong to the **orchestrating-slots** skill.
+The number of concurrent sub-agents is the operator's `<slot-count>`; the **orchestrating-slots** skill has the default for when it isn't set. With more agents than the repo can merge, the pipeline backs up and every merge invalidates the other branches' bases — rebase-thrash cost exceeds the parallelism win. The cap bounds agents, not processes: each agent multiplies build-tool and test-runner concurrency, so on constrained machines also cap tool-level workers, or the host OOMs. Slot accounting and event-driven refill belong to the **orchestrating-slots** skill.
 
 ## 6. Stalled-agent recovery
 

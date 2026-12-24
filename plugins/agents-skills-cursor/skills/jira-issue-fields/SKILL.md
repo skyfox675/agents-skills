@@ -42,7 +42,7 @@ placeholder everywhere below.
 | `<jira-site>` / cloudId | The Jira site/cloud the MCP is connected to | resolve dynamically |
 | `<jira-done-status>` | Workflow status that closes an issue | `Done` |
 | `<jira-inprogress-status>` | In-flight status set when work starts | `In Progress` |
-| `<jira-ready-status>` | Status (or label fallback) marking a groomed, dispatchable issue | `Ready` / `triage-ready-to-dispatch` |
+| `<jira-ready-status>` | Status (or label fallback) marking a groomed, dispatchable issue | `Ready` / `ready-to-dispatch` |
 | `<integration-branch>` | Branch PRs target (affects close-on-merge, see jira-issue-locking) | `dev` |
 | `<auto-rebase-automation>` | Whatever workflow/bot rebases open PRs onto `<integration-branch>` | a scheduled auto-rebase workflow |
 | `<operator-logins>` | Operators running orchestrators concurrently — assignees set by accountId, resolved via `lookupJiraAccountId`; current user via `atlassianUserInfo` | resolve dynamically |
@@ -67,7 +67,7 @@ is case-sensitive even where the JQL engine is lenient.
 | **Priority** field (`Highest`/`High`/`Medium`/`Low`/`Lowest`) | Issue | Operator / triage | Orchestrator, at issue selection | Native Jira Priority. `P0→Highest`, `P1→High`, `P2→Medium`, `P3→Low` (`Lowest` reserved). Fallback `priority-P0` label only if the Priority field is locked down |
 | `agent-model-<workhorse-model>` | Issue | Operator | Orchestrator, at dispatch | Pin this issue to the workhorse model (defends against future default changes) |
 | `agent-model-<premium-model>` (one label per premium model) | Issue | Operator only | Orchestrator, at dispatch | Authorize AND force the premium model — counts as the operator's explicit instruction |
-| `agent-effort-low\|medium\|high\|max` | Issue | Operator | Orchestrator, at dispatch | Effort level; passed as `effort` on the `Agent` call, or as a prose directive where the tool has no such setting |
+| `agent-effort-low\|medium\|high\|xhigh\|max` | Issue | Operator | Orchestrator, at dispatch | Effort level; passed as `effort` on the `Agent` call, or as a prose directive where the tool has no such setting |
 | `agent-claimed` | Issue | Orchestrator | Every orchestrator/operator | Active lock: this issue is being worked. Always paired with assignee + parseable lock comment (jira-issue-locking skill) |
 | `do-not-dispatch` | Issue | Operator only | Every orchestrator | Hard hold: never claim, never dispatch, never recon-into-implementation. Operator removes it when the hold lifts |
 | `do-not-rebase` | **GitHub PR** (not the Jira issue) | Orchestrator or operator | `<auto-rebase-automation>` | Skip auto-rebase for this PR to stop CI-cancellation starvation. Jira has no PR object; this label stays on the GitHub PR side |
@@ -176,6 +176,7 @@ prompt instead (the dispatching-subagents skill owns the full prompt template):
 | Label | Directive to include in the dispatch prompt |
 | --- | --- |
 | `agent-effort-max` | "Work at maximum effort: be exhaustive, verify every acceptance criterion, do not take shortcuts." |
+| `agent-effort-xhigh` | "Work very carefully: verify each acceptance criterion and its edge cases." |
 | `agent-effort-high` | "Work carefully and multi-step: verify each acceptance criterion before moving on." |
 | `agent-effort-medium` | Normal multi-step work — no special directive needed beyond the standard brief. |
 | `agent-effort-low` | "This is a quick, mechanical change — keep it minimal." |
@@ -224,19 +225,23 @@ Why it must be a label and not a comment: comments are prose that a busy orchest
 skims past, so "do not implement" in a comment does not stop a sibling orchestrator from
 shipping the PR; a label is machine-readable in the pre-dispatch JQL filter and cannot
 be missed by a correctly written query. Your issue-selection JQL must exclude both
-`agent-claimed` and `do-not-dispatch`, and require an empty assignee:
+`agent-claimed` and `do-not-dispatch`, skip issues that wait on an answer or a
+dependency, and require an empty assignee:
 
 ```
 project = <jira-project-key>
   AND statusCategory != Done
-  AND (labels is EMPTY OR labels NOT IN (agent-claimed, do-not-dispatch))
+  AND status NOT IN ("<jira-needs-input-status>", "<jira-blocked-status>")
+  AND (labels is EMPTY OR labels NOT IN (agent-claimed, do-not-dispatch, needs-spec-input, blocked))
   AND assignee is EMPTY
   ORDER BY priority DESC
 ```
 
-`labels NOT IN (…)` alone skips every issue that has no labels at all, so keep the
-`is EMPTY` half. If the project uses the `priority-P0` label fallback, `ORDER BY
-priority` has nothing to sort on: run the query once per priority label, P0 first.
+`labels NOT IN (…)` alone skips every issue without labels, so keep the `is EMPTY` half.
+The jira-issue-filing skill binds the two waiting statuses. If the project uses labels
+for them, drop the `status` line: JQL rejects an unknown status. With the `priority-P0`
+label fallback, run the query once per priority label, P0 first: `ORDER BY priority`
+can't sort labels.
 
 If you discover an issue was dispatched in error against a hold: stop the agent,
 revert anything pushed, and re-state the hold in a comment defensively (label stays).
@@ -270,7 +275,7 @@ Operational rules (only when `<auto-rebase-automation>` actually exists):
 
 A grooming or triage pass may mark an issue as well-specified and unblocked — either
 by transitioning it to `<jira-ready-status>` or, where the workflow can't be
-customized, by applying a `ready-to-dispatch` / `triage-ready-to-dispatch` label (the
+customized, by applying a `ready-to-dispatch` label (the
 jira-issue-filing skill covers what "groomed" means; be explicit about which mechanism your
 project uses). The orchestrator may use it to *rank* candidates. It must never be used
 to *authorize* a claim, because the signal lies: it persists after another operator

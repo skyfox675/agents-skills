@@ -8,7 +8,7 @@ Parse them as:
 
 - A single number `N` is the **total slot count**. Default split: rescue = max(1, ⌊N/8⌋), flex = ⌊N/4⌋, dev = the remainder. `/dispatch 8` → dev:5 rescue:1 flex:2.
 - `dev:<n>`, `rescue:<n>`, `flex:<n>` tokens (anywhere in the args) set counts explicitly and always win over the derived split. Any subset is fine — unallocated remainder from a total goes to dev. `/dispatch 8 rescue:2` → dev:4 rescue:2 flex:2.
-- No arguments is an error: ask the operator for a slot count rather than guessing — slot capacity is operator policy (see orchestrating-slots).
+- No arguments: use the project's `<slot-count>` as the total. If the project sets none, ask the operator for a number rather than guessing — slot capacity is operator policy, and the default in orchestrating-slots is for sessions started without this command.
 
 **Slot semantics** (full protocol in the **orchestrating-slots** skill — read it before acting):
 

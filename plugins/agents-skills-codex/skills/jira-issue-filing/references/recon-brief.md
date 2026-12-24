@@ -13,9 +13,9 @@ ONE issue and set its triage state; you do not write code.
 
 ALLOWED: Read any repo file; getJiraIssue, searchJiraIssuesUsingJql, git grep,
 git log (read-only); gh pr list --state open --search "PROJ-123" (read-only,
-GitHub PR cross-refs); editJiraIssue (add/remove label only) and
-addCommentToJiraIssue and transitionJiraIssue to a terminal triage status on
-issue PROJ-123 ONLY.
+GitHub PR cross-refs); editJiraIssue (add/remove label, set Priority; no other
+field) and addCommentToJiraIssue and transitionJiraIssue to a terminal triage
+status on issue PROJ-123 ONLY.
 
 FORBIDDEN — if you find yourself attempting any of these, STOP and emit
 `RECON-ERROR: <what was attempted>`:
@@ -48,7 +48,7 @@ Apply IN ORDER, stop at first match:
    <crown-jewel-invariant> OR bug with severity high/critical. High if
    partially implemented AND core subsystem. Medium otherwise. Set the native
    Priority field (fallback: a priority-P0 label if Priority is locked down).
-5. CLEAR → move to <jira-ready-status> (or add triage-ready-to-dispatch). Done.
+5. CLEAR → move to <jira-ready-status> (or add ready-to-dispatch). Done.
 
 Stall-comment template (substitute concrete options — DO NOT ask open-ended
 questions); post via addCommentToJiraIssue:

@@ -34,7 +34,7 @@ them by placeholder; example values are illustrations, not requirements.
 | `<subsystem-tiers>` | security-critical (auto-P0) / core (partial → P1) / deferred (auto-stall without logged decisions) | auth/payments vs core feature modules vs deferred/experimental areas… |
 | `<decision-records>` | where architectural decisions for deferred areas are logged | `docs/decisions/` |
 | `<design-source>` | UI source of truth a UI spec must anchor to | `design-system/` folder |
-| `<cheap-model>` / `<default-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
+| `<cheap-model>` / `<workhorse-model>` | recon model tier / escalation tier | `haiku` / `sonnet` |
 | `<second-tracker>` | optional second tracker + ref syntax; route by where work was filed | Jira, `Refs PROJ-N` |
 
 Single-tracker projects drop `<second-tracker>`. Projects without formal

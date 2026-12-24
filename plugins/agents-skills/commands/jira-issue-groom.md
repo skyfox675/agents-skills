@@ -1,6 +1,6 @@
 ---
 description: Groom Jira issues that are not ready for development. Takes one or more issue keys, asks the lead about intent, scope and direction until at least 90% certain, then fills the description in the six-section format. Never changes existing acceptance criteria unless asked. Rerun after the lead answers. Example — /jira-issue-groom PROJ-530 PROJ-531
-argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low|medium|high|max]
+argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low|medium|high|xhigh|max]
 allowed-tools: mcp__atlassian__getJiraIssue, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__transitionJiraIssue
 ---
 

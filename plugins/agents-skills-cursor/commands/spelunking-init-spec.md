@@ -7,7 +7,7 @@ Arguments: the text you type after the command
 Parse them as:
 
 - Optional **paths or domain names** scoping the dive (no args = the whole repo). Use a path/domain to deep-dive just that area.
-- Optional `model:<tier>` / `effort:<level>`, anywhere — these pin the **recon agents'** tier (default `sonnet`; `opus` for large or tangled codebases).
+- Optional `model:<tier>` / `effort:<level>`, anywhere — these pin the **recon agents'** tier (default `sonnet`; use `opus` only when the operator asks for it, for example on a large or tangled codebase).
 
 Example: `/spelunking-init-spec` (whole app) · `/spelunking-init-spec src/payments billing` (scoped)
 
