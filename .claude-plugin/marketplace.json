@@ -13,7 +13,7 @@
       "name": "agents-skills",
       "source": "./plugins/agents-skills",
       "description": "Skills, agents, and slash commands for AI coding assistants: dispatch and orchestration, driving PRs to merge, the pr-comments/pr-checks/pr-cleanup watcher lanes, the ci-speed-hunter/ci-flake-hunter CI lanes, GitHub and Jira issue filing/grooming/locking, technical recon, requirement specs, codebase spelunking, Figma design specs, and browser diagnosis.",
-      "version": "2026.12.24.3",
+      "version": "2026.12.24.4",
       "author": {
         "name": "skyfox675"
       },
