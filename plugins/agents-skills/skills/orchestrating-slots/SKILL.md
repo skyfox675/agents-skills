@@ -9,25 +9,7 @@ You are the orchestrator: a long-running coordinator session that dispatches sub
 
 ## Project bindings
 
-Define these in the adopting project's CLAUDE.md before running the loop. Refer to them by placeholder everywhere below.
-
-| Binding | Meaning | Example |
-|---|---|---|
-| `<integration-branch>` | Branch all PRs target | `dev` |
-| `<default-branch>` | Repo default branch | `main` |
-| `<repo-slug>` | Repo slug for `gh --repo` | `org/repo` |
-| `<worktree-dir>` | Where agent worktrees live, branched off fresh `origin/<integration-branch>` | `.worktrees/<branch>` — see the dispatching-subagents skill for the full definition |
-| `<lockfile-install-cmd>` | Lockfile-frozen install | `<package-manager> install --frozen-lockfile` — see the dispatching-subagents skill |
-| `<pr-ci-workflow>` | PR CI workflow filename (for stale-run checks) | `pr-checks.yml` |
-| `<required-checks>` | Which check names gate merge (needed to read UNSTABLE) | `CI Summary` required — see the driving-prs-to-merge skill for the canonical definition |
-| `<bot-reviewer>` | Review bot whose threads may gate merge via `required_review_thread_resolution` | a code-review bot |
-| `<claim-label>` | Active-work lock label/field — see the issue-locking skill for semantics | `agent-claimed` |
-| `<hold-label>` | Operator-hold label/field — see the control-field skill for semantics | `do-not-dispatch` |
-| `<not-dispatchable-labels>` | Additional labels/fields that exclude an issue from dispatch (project extras beyond `blocked` and `needs-spec-input`); case must exactly match what the bootstrap script created | `needs-triage`, `wontfix` (examples — adapt to your label/field set) |
-| `<sentinel-label>` | Label/field marking the pause-sentinel issue | `orch:sentinel` |
-| `<paused-label>` | Label/field whose presence on the sentinel pauses all dispatch | `orch:paused` |
-| `<slot-count>` and lane caps | Total concurrency N; leaf/plumbing split | 8 total; 4 leaf + 1 plumbing under cron mode |
-| Cadence tunables | Stall window, backup threshold, lock expiry — calibrate to actual CI runtime | 4h stall, >5 PRs + 15 min no-merge backup, 24h lock expiry (assumes 10–15 min CI) |
+The adopting project's CLAUDE.md defines every `<placeholder>` used below. If one that you need is missing there, look up its meaning and an example value in [`references/project-bindings.md`](references/project-bindings.md), then ask the operator or resolve it from the repo. Don't use the example value unverified.
 
 For `<claim-label>` and `<hold-label>` semantics (including why they must be machine-readable labels/fields, not comments): see the control-field skill and the issue-locking skill. **Label/field-name matching in jq filters is case-sensitive; the exact casing bootstrapped by the control-field skill's script is the only casing your queries may assume.**
 
@@ -85,24 +67,7 @@ React to each event class with its specific response. Handle events before refil
 
 ## Reading PR state
 
-Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. Each state has one correct response; misreading them causes pointless rescue dispatches. The canonical mergeStateStatus table with full semantics lives in the **driving-prs-to-merge** skill. Orchestration-specific notes:
-
-| State | Orchestrator action |
-|---|---|
-| `BLOCKED` | Normal — wait. If green-but-BLOCKED 30+ min, check threads first (raw GraphQL; `--json reviewThreads` can return empty). |
-| `CLEAN` | Often `autoMerge=false` because the queue took over. Re-run `gh pr merge <N> --auto` — "already queued" is confirmation. |
-| `UNKNOWN` | Queue processing in flight — normal. |
-| `DIRTY` | Try `gh pr update-branch <N>` yourself; dispatch rescue only if it returns "Cannot update PR branch due to conflicts". |
-| `BEHIND` | None — auto-rebase handles it. |
-| `UNSTABLE` | A non-required check failed; doesn't block merge by itself. Check whether it's a known advisory (no action) or a real regression (fix it — prioritize if it gates other work). |
-
-**False signals to rule out before any intervention:**
-
-- **Stale cancelled-run shadow.** GitHub aggregates check results per-*check*, not per-*run*: when run 1 for a SHA was cancelled and run 2 went green, the PR page still shows red. Verify with `gh run list --branch <branch> --workflow=<pr-ci-workflow> --limit 5` — a SUCCESS for the same SHA means the red is cosmetic.
-- **Merge-queue strategy rejection.** With a merge queue enabled, arm auto-merge with **no strategy flag** (`gh pr merge <N> --auto`) — the queue rejects the flag and the enrollment *silently drops*. Diagnose queue boots from the `gh-readonly-queue/<integration-branch>/pr-N` merge-group runs.
-- **Silently-dropped auto-merge.** Admin-merging one PR can clear the flag on others; a transient hitting a merge_group run ejects the PR *and* clears auto-merge. Sweep for CLEAN + `autoMerge=false` and re-arm each pass — idempotent and free. Skip a PR still waiting for its review bot; the `pr-comments` lane arms that one.
-- **`gh pr edit` silent no-op.** It can exit 0, print a deprecation warning, and persist nothing. Verify mutations with `gh pr view --json <field>` or use the REST API.
-- **Green-but-stuck with zero queue activity** is almost always unresolved `<bot-reviewer>` threads — check threads first (raw GraphQL; `--json reviewThreads` can return empty), not the queue. See driving-prs-to-merge.
+Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. `BLOCKED`, `BEHIND` and `UNKNOWN` usually mean wait. Before you act on any other state, or on a PR that looks red, stuck or dropped from the queue, read [`references/pr-state.md`](references/pr-state.md): it gives the one correct response to each state and the false signals to rule out first. The full table is in the **driving-prs-to-merge** skill.
 
 ## Refill discipline: verify-then-trust
 
@@ -114,7 +79,7 @@ Sub-agents truncate at the final push/PR-open step, drop mandated flags, and occ
 4. **Worktree actually clean and pushed** — `git -C <worktree> status` and `git -C <worktree> log origin/<branch>..HEAD` must be empty. The dangerous case: an agent resolves its review threads (PR goes green and enqueues) while its actual fix sits committed-but-unpushed — the queue then merges pre-fix code under falsely-resolved threads. Also note `git push` exit 0 is unreliable under heavy pre-push hooks; trust `git ls-remote origin <branch>` matching local HEAD, not the exit code.
 5. **Diff free of scope creep** — skim the changed-file list against the brief.
 
-**Salvage before re-dispatch.** A stalled or truncated agent's worktree usually contains finished, committed work. Audit it (`git log origin/<branch>..HEAD; git status`) and push / open the PR yourself rather than re-running the task — re-dispatching hits the same wall and restarts from scratch. This is also why every brief mandates "commit per logical step" (see dispatching-subagents §(f)): with per-step commits, recovery resumes from the last commit in minutes instead of replaying an hour of work.
+**Salvage before re-dispatch.** A stalled or truncated agent's worktree usually contains finished, committed work. Audit it and push / open the PR yourself rather than re-running the task, which hits the same wall and restarts from scratch. Steps: "Stalled-agent recovery" in dispatching-subagents.
 
 ## Backpressure and backup detection
 
@@ -134,13 +99,7 @@ Explicitly *not* a backup: 2–4 PRs in flight while CI works through them (norm
 
 GitHub's `Closes #N` auto-close only fires for merges to the **default** branch. If PRs land on a separate integration branch, every issue stays open and every lock stays held unless you close explicitly — and slot accounting (which counts claimed issues) silently saturates until you believe all slots are full forever.
 
-On every pass, for every PR merged since the last pass, run the full release block from the **issue-locking** skill:
-
-```bash
-gh issue edit <N> --remove-label "<claim-label>"
-gh issue close <N> --reason completed --comment "Resolved by PR #<PR-number> (merged into `<integration-branch>`)."
-gh issue comment <N> --body "Session lock released — PR #<PR-number> merged."
-```
+On every pass, for every PR merged since the last pass, run the full merged-PR release block from the **issue-locking** skill: remove `<claim-label>`, close the issue with the resolving PR, then post the unlock comment.
 
 Handle multi-issue PRs (multiple `Closes #N` lines) by running the block for all of them. Leave the assignee in place — it remains a useful ownership-history signal. Also run this defensively during reconciliation: any claimed issue whose linked PR is already closed gets its lock released, and any candidate issue gets the pre-dispatch open-PR probe, so no slot goes to work that has already merged.
 
@@ -169,16 +128,7 @@ When the ready-to-dispatch queue drops below ~10 and no recon sweep is already r
 
 ## Pause/resume: the sentinel issue
 
-Chat memory doesn't survive restarts and is invisible to peers, so persistent loop state lives in one long-lived issue carrying the sentinel label/field. The presence of the `<paused-label>` on it means dispatch is paused for *everyone*; rounds still reconcile and report, but skip recon top-up and dispatch ("PAUSED — N in flight"). Operator `pause` / `resume` commands add/remove the label/field. Bootstrap once if no open issue carries the `<sentinel-label>`:
-
-```bash
-gh issue create --repo <repo-slug> \
-  --title "[orch] Sentinel — DO NOT close" \
-  --body "Orchestration sentinel. The presence of the <paused-label> on this issue pauses all dispatch." \
-  --label "<sentinel-label>"
-```
-
-Report the creation to the operator in the end-of-round status block the first time it fires so they know the sentinel exists.
+One long-lived issue carries the `<sentinel-label>`. While it also carries the `<paused-label>`, dispatch is paused for *everyone*: rounds still reconcile and report, but skip recon top-up and dispatch ("PAUSED — N in flight"). `pause` and `resume` add and remove that label. If no open issue carries the `<sentinel-label>`, create it once as [`references/pause-sentinel.md`](references/pause-sentinel.md) shows.
 
 ## Human command vocabulary
 
@@ -209,28 +159,7 @@ Slot economics: a slot spent on mechanical work is a slot a real fix can't use.
 
 ## Fixed-cadence alternative
 
-When running on a recurring trigger instead of events, use two cadences:
-
-**Queue watch (~every 5 min) — exactly two queries per tick**, then act per the state table:
-
-```bash
-# 1. your open PRs
-gh pr list --state open --limit 15 \
-  --json number,title,mergeStateStatus,autoMergeRequest \
-  --jq '.[] | "  #\(.number) [\(.mergeStateStatus)] auto=\((.autoMergeRequest != null)) — \(.title[0:55])"'
-# 2. merged since last tick (drives close-on-merge)
-gh pr list --state merged --limit 10 --json number,title,mergedAt \
-  --jq '.[] | select(.mergedAt > "<last-tick-iso>") | "  #\(.number) — \(.title[0:55])"'
-```
-
-The merged-since-last-tick diff is what makes close-on-merge reliable — multi-PR landings in one window are never missed.
-
-**Orchestration round (~every 30 min), in fixed order** so state is reconciled before work is added:
-1. **Reconcile** — resolve `$ME`; release locks on issues whose PR closed; check the sentinel for pause; detect stalls. A PR is stalled only when **both** hold: `updatedAt` older than the stall window (default 4h) **and** no `statusCheckRollup` entry is `IN_PROGRESS` — the second condition avoids "rescuing" PRs that are just sitting in long CI. Rescue the *oldest* stuck PR first (oldest carry the most rebase debt and block the pipeline), skipping ahead only when a newer PR's merge would unblock the older one, or the older one has a STOP-and-report awaiting the operator. Layered recovery: rescue agent, then the lock auto-expiry as fallback.
-2. **Refresh triage** — re-queue blocked issues whose dependency closed; trigger the recon top-up per the issue-filing skill if the ready queue is low.
-3. **Dispatch** — compute free slots per lane, fill leaf P0→P1→P2; surface the top plumbing candidate but never auto-dispatch it.
-4. **Status block** (below).
-5. **Schedule the next wakeup** only in autonomous loop mode — skip when manually triggered, or you'll stack triggers.
+When a recurring trigger wakes you instead of events, read [`references/fixed-cadence.md`](references/fixed-cadence.md) first. It has the two-query queue watch (about every 5 minutes) and the orchestration round (about every 30 minutes) in its fixed order, with the test for a stalled PR.
 
 ## End-of-round status block
 
@@ -252,15 +181,17 @@ Queue: <ready> ready · <blocked> blocked · <needs-input> needs-input
 
 ## Failure classes the orchestrator must recognize
 
-- **Undeclared dependency (workspace/monorepo projects; generalize to: a dependency satisfied only by environmental accident locally but absent in CI's clean install).** Merge-candidate CI does a fresh lockfile-frozen install, so an import that resolves only via hoisting on dev machines fails with "Cannot find module/package X" *only* in the merge group. Fix: declare the dep in the importing package's own manifest in a **small dedicated PR** — never bundled into the feature PR, because the dep promotion unblocks multiple queued PRs at once and shouldn't be hostage to one feature's CI. Corollary: after rebasing any worktree onto an integration tip that gained a dependency, re-run `<lockfile-install-cmd>` in that worktree before pre-push hooks can pass — bake this into briefs and run it during rescues.
-- **Usage-limit collapse.** When the org's model-usage limit hits, all concurrent sub-agents die near-simultaneously, leaving a mix of opened PRs and stale locks. Continuing to dispatch only burns more failures: cancel any loop trigger, release locks for issues without an open PR, and schedule a one-shot resume at the operator-stated reset boundary.
-- **Resource exhaustion.** Slot caps bound *agents*, not *processes*: build-tool concurrency × test-runner workers × browser instances × stacked worktrees can freeze the machine even at 3 agents. Pair any slot count with tool-level concurrency env caps, scoped verification commands in briefs, and worktree pruning — and note that env exports inside briefs do not reach git-hook subshells; caps must live in settings-level config.
-- **Stacked-PR loss.** When a dispatch must branch off another open PR (file overlap), the child opens as **draft with auto-merge disabled** until the parent lands; otherwise it can squash-merge into the parent *feature branch* and silently vanish when the parent is rebased and force-pushed. Mechanics in driving-prs-to-merge — the orchestrator's job is sequencing: dispatch agent 2 only after PR 1 opens, and flip the child to ready + re-arm only after the parent merges.
+Read [`references/failure-classes.md`](references/failure-classes.md) as soon as you see one of these:
+
+- "Cannot find module" or "Cannot find package" in the merge group only: an **undeclared dependency**.
+- All sub-agents die at about the same time: **usage-limit collapse**. Stop dispatching first.
+- The machine freezes or runs out of memory: **resource exhaustion**. Slot caps bound agents, not processes.
+- A dispatch has to branch off another open PR: **stacked-PR loss**. The child opens as a draft with auto-merge off.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
+Work in **caveman mode** (load the `caveman` skill): reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the reports agents return to each other.
 
-Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses prose only. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` and Atlassian MCP commands, label and field names and values, `file:line` references, code blocks, and acceptance-criteria checklists.
 
-What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.
+Write the final report to the operator in plain, short sentences. Write issue and ticket bodies and PR descriptions through the `humanizer` skill, not in caveman.

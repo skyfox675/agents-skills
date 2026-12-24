@@ -286,22 +286,10 @@ jira-issue-locking skill for the full pre-lock checklist.
 ## Jira setup
 
 The labels need no setup: Jira creates a label the first time `editJiraIssue` applies
-it. Issue type and Priority are native fields, so you choose among values the project
-already has. Before the first dispatch round, confirm that those fields exist:
-
-- **Priority field values** — ensure `Highest`/`High`/`Medium`/`Low`/`Lowest` exist
-  and are on the issue edit screen, so the `P0→Highest … P3→Low` mapping resolves. If
-  the Priority field is locked down or absent, fall back to a `priority-P0` style
-  label and say so in CLAUDE.md.
-- **Workflow statuses** — ensure `<jira-done-status>`, `<jira-inprogress-status>`, and
-  `<jira-ready-status>` (if you use a status rather than the `ready-to-dispatch`
-  label) exist as reachable transitions. Where the workflow can't be customized, use
-  the label fallbacks and be explicit about it.
-- **Issue types** — confirm `Bug` / `Story` / `Task` (or your project's equivalents)
-  exist; discover the exact set via `getJiraProjectIssueTypesMetadata`.
-
-After setup, record the bindings table (top of this skill) in the project's CLAUDE.md
-so every orchestrator session resolves the same values.
+it. Before the first dispatch round in a project, read
+[`references/jira-setup.md`](references/jira-setup.md) once to confirm that the
+Priority values, workflow statuses and issue types exist, or to pick the label
+fallbacks.
 
 ## Policy facts are runtime state, not constants
 
@@ -314,8 +302,8 @@ value, the project's CLAUDE.md wins.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
+Work in **caveman mode** (load the `caveman` skill): reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the reports agents return to each other.
 
-Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses prose only. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` and Atlassian MCP commands, label and field names and values, `file:line` references, code blocks, and acceptance-criteria checklists.
 
-What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.
+Write the final report to the operator in plain, short sentences. Write issue and ticket bodies and PR descriptions through the `humanizer` skill, not in caveman.

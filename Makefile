@@ -6,7 +6,7 @@ sync: sync-commands sync-agents sync-skills build-plugin
 # Fail if any mirror or the plugin payload is out of date — wire into CI or a pre-commit hook.
 check: check-commands check-agents check-skills check-plugin
 
-# Test the scripts that ship inside skills (standard library only).
+# Check every skill against the Agent Skills specification and test the scripts that ship inside skills (standard library only).
 test:
 	python3 -m unittest discover -s tests
 

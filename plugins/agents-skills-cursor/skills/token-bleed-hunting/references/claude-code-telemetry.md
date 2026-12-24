@@ -34,6 +34,10 @@ User-side settings the lane assumes:
 
 Content logging (`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_RAW_API_BODIES`) is off by default. The lane never needs it and never turns it on.
 
+### No repo filter yet
+
+If `<repo-filter>` is not set, nothing measured can be attributed to this repo, so fixing that comes first. `OTEL_METRICS_INCLUDE_REPOSITORY=1` derives the repo from git, so setting it once in user or managed settings tags every repo. Report that as the recommendation. If the operator wants it per repo instead, the lane's first job is a PR that sets it in the repo's `.claude/settings.json` `env` block (see Setup above). That setup PR is exempt from `<min-sessions>` and the baseline: it enables measurement and claims no saving. Until the filter exists, scope queries to Claude Code only (`service_name="claude-code"`, or `exported_job="claude-code"` behind a collector's Prometheus exporter), mark every finding **unattributed**, and open no fix PR.
+
 ## Metrics the hunt uses
 
 | Metric | Unit | Key attributes |
@@ -109,3 +113,7 @@ Compute these for both `<window>` and `<baseline-window>`. Per-day or per-sessio
 - **Keeps the cache:** editing files, invoking skills and commands, plan mode, permission-mode changes, spawning a subagent (it gets its own prefix). Edits to `CLAUDE.md` don't apply until the next `/clear`, `/compact` or restart, so they don't bust mid-session.
 - **TTL:** 5 minutes by default for API-key and cloud-provider usage. Some subscription plans default the main conversation to 1 hour. `promptCacheTtl` and `subagentPromptCacheTtl` (or `CLAUDE_CODE_PROMPT_CACHE_TTL` / `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL`) set `5m` or `1h`.
 - **Pricing shape** (check the current pricing page; multipliers can change): a cache read costs about 0.1× the base input price, a 5-minute write about 1.25×, a 1-hour write about 2×, and output is several times input. So a 1-hour TTL pays off only when idle-gap rewrites recur often enough to beat the higher write price, and output tokens are the most expensive tokens a session spends.
+
+## Other harnesses
+
+Claude Code is the first-class target. For another harness, map its counters onto the same four buckets (fresh input, cache read, cache write, output) and the same derived metrics. Harnesses that emit the OpenTelemetry GenAI semantic conventions report `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` on their spans. Where a harness reports no cache split, the cache classes can't be measured: say so instead of guessing. The bleed classes, the capability rule and the privacy rule don't change.

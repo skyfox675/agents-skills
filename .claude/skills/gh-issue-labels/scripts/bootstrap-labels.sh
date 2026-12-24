@@ -25,6 +25,8 @@
 
 set -euo pipefail
 
+[ "${1:-}" = "--help" ] && set -- -h
+
 REPO_ARGS=()
 while getopts ":R:h" opt; do
   case "$opt" in

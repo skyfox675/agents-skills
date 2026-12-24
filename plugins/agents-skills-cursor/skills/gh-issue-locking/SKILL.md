@@ -112,42 +112,12 @@ Three pitfalls that break locks:
 
 The lock comment is deliberately self-documenting: the expiry policy and exact reclaim mechanics are embedded in the lock itself, so a future agent or human who finds it needs no procedure file to act correctly.
 
-## Bundled-issue locking
+## Bundled and batch claims: the race re-check
 
-When one dispatch covers several issues (a lead issue plus tightly-coupled siblings fixed in the same PR), do not duplicate the full lock everywhere — duplicated worktree/branch records drift. Instead:
+Read [`references/multi-issue-claims.md`](references/multi-issue-claims.md) before you lock, in either case:
 
-- **Lead issue**: full three-signal lock as above.
-- **Each sibling**: label + assignee as normal, plus a short comment whose marker points at the lead:
-
-```bash
-gh issue comment <S> --body "$(cat <<EOF
-**Bundled with #<lead>** — claimed as part of the same agent session; see the lock on #<lead>.
-
-<!-- <lock-marker> bundled_with=#<lead> operator=$OPERATOR at=<ISO-8601 UTC> -->
-EOF
-)"
-```
-
-Anyone doing staleness arithmetic on a sibling follows `bundled_with` to the lead and evaluates that lock; release of the lead releases the bundle (run the release steps on every bundled issue).
-
-## Batch claims: the race re-check
-
-GitHub has no compare-and-swap, so batch claiming is optimistic-lock-then-verify. When claiming several issues in one flow (e.g. a "claim the next 5 open issues" trigger), another operator can lock the same issue between your read and your edit. So, immediately after placing each lock, re-fetch and check for active markers:
-
-```bash
-# Collect all lock-marker comments on this issue
-all_markers=$(gh issue view <N> --json comments \
-  --jq '[.comments[] | select(.body | contains("<lock-marker>")) | .body]')
-
-# For each operator, consider only their NEWEST marker (ignore markers older
-# than the most recent "Session lock released" comment for that operator).
-# If more than one operator has an active marker (placed within the current
-# race window), earliest at= timestamp wins.
-```
-
-Earliest-`at=`-wins is a deterministic tiebreak both parties compute independently — no negotiation channel needed. Active-marker comparison: consider only the newest marker per operator and ignore any marker whose `at=` timestamp predates the most recent "Session lock released" comment from that operator (released locks leave their comment in place but are no longer active).
-
-The re-check is required **only** in multi-claim flows; for a single-issue claim the read-then-edit window is short enough that the race is negligible, and adding the ceremony everywhere is waste. Skipping it in batch flows lets two operators silently double-claim.
+- **One dispatch covers several issues.** The lead issue gets the full three-signal lock. Each sibling gets the label, the assignee and a short comment whose marker says `bundled_with=` the lead.
+- **You claim several issues in one pass.** Right after you place each lock, re-fetch the issue and check for another operator's active marker. The earliest `at=` wins; if that is not you, drop the issue.
 
 ## Stale locks: polite reclaim
 
@@ -222,12 +192,12 @@ When sub-agent capacity dies mid-flight (org usage limits, mass crashes), all co
 
 ## Adapting beyond GitHub
 
-On GitHub, everything above is verbatim `gh`. On another tracker, map the three primitives: an assignee-equivalent (per-person, list-filterable), a label-equivalent (cheap queue-scan flag), and a comment-equivalent that persists an arbitrary machine-parseable string. `--reason completed` becomes the tracker's resolution field. The portable invariants are unchanged: on success record which PR resolved it and keep the operator attributed; on abandonment strip attribution entirely; the parseable marker is the canonical record. The Jira realization of this protocol is the `jira-issue-locking` skill.
+On another tracker the same protocol holds with other calls: read [`references/other-trackers.md`](references/other-trackers.md) for how to map the three primitives.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
+Work in **caveman mode** (load the `caveman` skill): reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the reports agents return to each other.
 
-Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses prose only. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` and Atlassian MCP commands, label and field names and values, `file:line` references, code blocks, and acceptance-criteria checklists.
 
-What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.
+Write the final report to the operator in plain, short sentences. Write issue and ticket bodies and PR descriptions through the `humanizer` skill, not in caveman.

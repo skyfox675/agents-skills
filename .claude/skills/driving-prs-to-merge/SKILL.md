@@ -9,26 +9,7 @@ After opening any PR, the opener owns driving it to merge. No waiting for a huma
 
 ## Project bindings
 
-This skill is project-agnostic. The adopting project defines these in its own CLAUDE.md; refer to them by placeholder throughout.
-
-| Placeholder | Meaning |
-|---|---|
-| `<owner>/<repo>` | GitHub repository slug |
-| `<integration-branch>` | Branch PRs target (may differ from the repo default branch — see "After merge") |
-| `<merge-strategy>` | Allowed strategy flag (`--squash`, `--merge`, `--rebase`) — and whether a **merge queue** is enabled (changes the command, see below) |
-| `<local-gate>` | The full local verification command CI will mirror (lint + typecheck + tests), ideally scoped to changed packages + dependents |
-| `<worktree-dir>` | Where feature branches live on disk (see the dispatching-subagents skill) |
-| `<bot-reviewer>` | AI review bot identity (if any), whether it reviews sync or async, and whether the ruleset enables `required_review_thread_resolution` |
-| `<required-checks>` | Names of merge-gating CI checks |
-| `<failure-catalog>` | Location of the failure-pattern catalog (maps check-name → likely cause → fix recipe → evidence PR#) |
-| `<flake-ledger>` | Where known-flaky jobs are tracked (e.g. a scheduled workflow posting to a pinned issue); absent → degrade to "retry twice on same SHA" |
-| `<per-pr-deploy>` | Per-PR preview-environment workflow, if any, and its **path filter** |
-| `<breaking-change-labels>` | Acknowledgment labels/annotations that breaking-change gates honor |
-| `<derived-artifacts>` | Generated files (lockfiles, operation manifests) + their regeneration commands |
-| `<append-only-files>` | Shared append-only files (changelogs, learnings logs) that conflict trivially |
-| `<ai-mention-trigger>` | The human-only AI-action mention string (e.g. `@claude`), if the repo has one |
-| `<force-push-policy>` | Who may force-push feature branches (some environments permission-block sub-agents; orchestrator performs with operator authorization) |
-| `<commit-convention>` | Commit message format; see the dispatching-subagents skill for the canonical definition |
+The adopting project's CLAUDE.md defines every `<placeholder>` used below. If one that you need is missing there, look up its meaning and an example value in [`references/project-bindings.md`](references/project-bindings.md), then ask the operator or resolve it from the repo. Don't use the example value unverified.
 
 ## The PR-open ritual
 
@@ -59,18 +40,6 @@ Why each step:
 - **Merge-queue caveat:** when a merge queue manages `<integration-branch>`, `gh pr merge --auto --squash` is *rejected by the queue and the auto-merge enrollment silently drops* — no error appears on the PR; it just never merges. Pass `--auto` with no strategy flag. This is the usual cause of auto-merge "mysteriously dropping".
 - **Re-issue rule:** if auto-merge enrollment is rejected at open (e.g. a review requirement not yet satisfiable), it does NOT queue itself for later. Note it in the PR body and explicitly re-run `gh pr merge <PR#> --auto` once the blocker clears, or the green PR sits unmerged indefinitely. The command is idempotent — "already queued to merge" is confirmation, not an error.
 - Never `--admin` past checks or required reviews — the sanctioned alternatives are `<breaking-change-labels>` or an honest stop-and-report (see "Meta-gates").
-
-## Stuck-PR triage query
-
-When scanning for stuck PRs, use `--assignee @me` (the ownership signal) as the primary filter. If the agent may have dropped the assignee flag, add a secondary `--author` sweep to catch assignee-dropped PRs:
-
-```bash
-gh pr list --repo <owner>/<repo> --assignee @me --state open \
-  --json number,createdAt,mergeStateStatus,statusCheckRollup \
-  --jq '[.[] | select(.mergeStateStatus == "DIRTY" or
-        ([.statusCheckRollup[]? | select(.conclusion=="FAILURE")] | length > 0))]
-        | sort_by(.createdAt) | .[] | {n: .number, age: .createdAt}'
-```
 
 ## Pre-flight: local gates before any push
 
@@ -131,16 +100,7 @@ If your PR changes user-facing behavior (e.g. adds a confirm dialog before delet
 
 ### 4. Match against the failure-pattern catalog
 
-Maintain a catalog at `<failure-catalog>` mapping check-name → likely cause → fix recipe → evidence PR#. Recurring failures recur; pre-classification means a rescue starts at the fix, not the discovery. Seed entries (drawn from a JS/TS project — keep the failure SHAPES, rebuild names and recipes per stack):
-
-- **New-lint-rule cascade** — a stricter rule merged to base retroactively breaks every open PR after rebase. Fix: substitute the canonical helpers the rule demands; never disable the rule.
-- **Mock-drift cascade** — a merged feature changed a signature; tests mocking the old one fail. Fix: update mocks to the new signature, one commit per pattern. Never blanket-skip (the skipped test is often a security gate).
-- **Async-timing flake** — asserting synchronously after an event that schedules async work (focus/RAF/animation). Fix: `await waitFor(() => expect(...))` (JS instance of the shape: assertion races scheduled async work — use your framework's retry-until-true primitive). Retrying forever doesn't fix the race.
-- **Stale ephemeral-env data** — preview env provisioned before a recent migration/default change. Fix: rebase+push so the fresh deploy re-runs migrations, or add an idempotent UPDATE to the env-bootstrap script aligning reference data with existing assertions.
-- **Cold-deploy timeout** — first per-PR deploy provisions cold and exceeds timeouts. Fix: rebase (picks up timeout bumps already on base) + retrigger; subsequent deploys reuse state. Not a rescue-agent job.
-- **DIRTY-no-failures** — see the rescue ladder below.
-
-`<per-pr-deploy>` caveat: deploy workflows with path filters will NOT re-trigger on an empty commit if the PR's diff doesn't match the deploy paths (e.g. test-only PRs). Pushing empty commits to "bring the deploy back" is a dead end by design — know the filter.
+Look the check up in `<failure-catalog>`, which maps check-name → likely cause → fix recipe → evidence PR#, so a rescue starts at the fix, not the discovery. No catalog yet, or no match: read [`references/failure-patterns.md`](references/failure-patterns.md). It has the common shapes (new lint rule, mock drift, async timing, stale preview data, cold deploy) with the fix for each. Read it too before you push an empty commit to re-trigger `<per-pr-deploy>`: path filters often make that a dead end.
 
 ## Review threads: bot review = human review
 
@@ -202,61 +162,23 @@ After resolving locally, always re-run `<local-gate>` against the merged result 
 
 ## Merge-queue operations
 
-- A PR's own head CI being green proves nothing about queue success: the queue re-runs the full suite on a synthetic `gh-readonly-queue/<integration-branch>/pr-<N>` branch (base + queued entries). **Diagnose boots from those merge-group runs, not the PR's checks.** Any flaky merge-gating test boots whatever shares the queue group.
-- Pushing to a branch already in the queue is rejected (GH006 "Branches that are queued for merging cannot be updated"), and `gh pr merge --disable-auto` does NOT dequeue. Recovery: GraphQL `dequeuePullRequest(input:{id:<pr-node-id>})` → push → re-arm `gh pr merge --auto`. A wedged queue (queued 30–40 min, branch locked, no merge-group run ever starts) needs dequeue → `gh pr update-branch` → re-arm.
-- A transient hitting a merge_group run **ejects the PR AND clears auto-merge** — the PR then sits CLEAN-looking but unqueued forever. Re-arm `gh pr merge --auto` after every ejection.
+A green PR head proves nothing about the queue, which re-runs the full suite on its own merge-group branch: diagnose from those runs. A transient failure there **ejects the PR AND clears auto-merge**, so re-arm `gh pr merge --auto` after every ejection. Read [`references/merge-queue.md`](references/merge-queue.md) when the queue ejects a PR, when a push to a queued branch is rejected (GH006), or when the queue has not moved for 30 minutes.
 
-## Stuck-PR triage order
+## Several stuck PRs: which first
 
-When multiple PRs are stuck, work the **oldest first** — older PRs accumulate the most rebase debt and re-fail on every new integration-branch merge; newest-first compounds that cost.
-
-Exactly two skip-ahead exceptions: (a) a newer PR *unblocks* the older one (lint-rule or CI-infra fix the older is downstream of) — merge the unblocker first; (b) the older PR has a stop-and-report awaiting operator decision.
-
-**What NOT to rescue** (each one spends an agent slot for nothing): auto-merge engaged and CI merely running — auto-merge handles the wait, a "babysit" agent burns tokens in no-op polling; a single flake on a non-required check — retry catches it; an older PR about to be unblocked by a newer PR currently merging — let it land.
+Work the **oldest first**: it carries the most rebase debt. Don't rescue a PR that is only waiting for CI. When you scan for stuck PRs or have more than one, read [`references/stuck-pr-triage.md`](references/stuck-pr-triage.md) for the query, the two exceptions to oldest-first, and what not to rescue.
 
 ## Stacked PRs
 
-When a branch must be cut off another open PR's branch (file overlap): open the child as **draft** with `--base <parent-branch>` and do NOT enable auto-merge. If auto-merge is armed early, GitHub squash-merges the child into the parent *feature branch*; a later parent rebase+force-push can silently erase the child's commit from the merge chain — losing the work entirely. Draft state is the mechanical guard. After the parent merges (`gh pr view <parent#> --json mergedAt`):
-
-```bash
-git fetch origin <integration-branch>
-git rebase origin/<integration-branch>        # parent's commits already in base; only your increments remain
-git push --force-with-lease origin <branch>
-gh api -X PATCH repos/<owner>/<repo>/pulls/<PR#> -f base=<integration-branch>  # GitHub may have retargeted automatically — check first
-gh pr ready <PR#>
-gh pr merge <PR#> --auto <merge-strategy>     # engage auto-merge NOW (queue → no strategy flag)
-```
+When a branch must be cut off another open PR's branch (file overlap), open the child as **draft** with `--base <parent-branch>` and do NOT enable auto-merge: an armed child can merge into the parent's branch and be lost. Read [`references/stacked-prs.md`](references/stacked-prs.md) before you open it, and again when the parent merges, for the steps that retarget and arm the child.
 
 ## Pre-existing red CI: finder owns it
 
-Any agent encountering a failing gating signal owns getting it fixed, even if the failure pre-dates their branch. "I didn't break it" is not an exemption — one tolerated red check trains every agent to ignore red checks. But run the **four coordination probes first** (two agents independently "owning" the same broken test produce conflicting PRs); any hit → link to it and stand down:
-
-```bash
-gh pr list --state open --search "<test/file/path>"
-gh pr list --state open --search "<failing test name or assertion>"
-gh issue list --state open --label bug --search "<test name>"
-git ls-remote --heads origin | grep -i "<test-keyword>"
-```
-
-Then: a **separate dedicated fix PR** off freshly-fetched `<integration-branch>`, cross-linked from your primary PR — never bundled (bundling muddies review, couples merge risk, and hides the fix from other agents' probes). Classify the dependency explicitly: the fix gates your primary PR only if it shares a package/test surface your CI exercises; otherwise both land in parallel. One known counter-case: never split an E2E-spec fix from the component change it depends on — circularly dependent, neither passes alone.
-
-Resolution priority, documented in the fix-PR body:
-
-1. **Real fix** (default) — fix the bug or repair the test logic.
-2. **Delete** — only if the test exercises removed code or duplicates coverage; name the dead code or superseding test.
-3. **Skip + tracking issue** (escape hatch only) — `.skip()` permitted only with a simultaneously-filed issue (see the issue-filing skill (**gh-issue-filing** for GitHub, **jira-issue-filing** for Jira)), referenced both inline at the skip site AND in the PR body. Untracked skips outlive their blocker and the coverage hole becomes permanent.
-
-One scoping caveat: don't chase a deploy failure that predates your change (same step failed on a prior commit without your code) when the operator handles deploy health separately — your merged change rides the next green deploy; chasing it derails the task at hand. Confirm which regime the project runs.
+Any agent encountering a failing gating signal owns getting it fixed, even if the failure pre-dates their branch, in a **separate dedicated PR** and never bundled. Read [`references/pre-existing-red-ci.md`](references/pre-existing-red-ci.md) before you start: the four probes that stop two agents fixing the same failure, the order real fix → delete → skip with a tracking issue, and when to leave a deploy failure alone.
 
 ## Fresh-context peer review
 
-For orchestrator-dispatched work, peer review is **selective, cold, and never approves**:
-
-- **Selective:** skip for trivial changes (typo, lint, single-line tweak, copy, dead-code delete, fixture-only) — CI plus implementer verification is the bar there. Review what carries risk.
-- **Cold:** brief the reviewer with *no implementer context* — "Review PR #N with no prior context; read the diff and linked issue independently; verify the change resolves the **issue's reported behavior**, not merely that the diff looks correct; check `<the project's hard rules>`." Prefixing "the implementer says this works" anchors the reviewer and defeats the point.
-- **Never `--approve`:** reviewers use `gh pr review --comment` or `--request-changes` only. Approval-by-proxy satisfies human-review branch protection without any human in the loop; express positive verdicts as comments.
-- **Hands-off:** reviewers never modify the PR assignee (it is the multi-operator ownership signal) and never post `<ai-mention-trigger>`.
-- Route reviewer specialization by change shape (app code → general reviewer; tests → QA profile; auth/secrets/isolation → security profile; infra/pipelines → ops profile; DDL/migrations → data profile); a PR spanning shapes gets parallel reviewers. Dispatch mechanics and model policy: see the dispatching-subagents skill.
+For orchestrator-dispatched work, peer review is **selective, cold, and never approves**: a reviewer comments or requests changes, never `--approve`, and never touches the assignee. Read [`references/peer-review.md`](references/peer-review.md) before you dispatch a reviewer or review a PR: what to skip, how to brief without the implementer's view, and which reviewer fits which change.
 
 ## After merge
 
@@ -264,8 +186,8 @@ If `<integration-branch>` is not the repo's default branch, GitHub will **not** 
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
+Work in **caveman mode** (load the `caveman` skill): reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the reports agents return to each other.
 
-Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses prose only. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` and Atlassian MCP commands, label and field names and values, `file:line` references, code blocks, and acceptance-criteria checklists.
 
-What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.
+Write the final report to the operator in plain, short sentences. Write issue and ticket bodies and PR descriptions through the `humanizer` skill, not in caveman.

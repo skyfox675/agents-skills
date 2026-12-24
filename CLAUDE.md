@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: there is no application code and no build step. The only tests cover the scripts that ship inside skills (`make test`). "Correctness" here means each artifact is valid for its target tool and works when dropped into a consumer's environment.
+A **public, shareable collection of AI toolchains** — Skills and Agents — meant to be consumed by others across multiple AI coding tools (Claude Code, GitHub Copilot, Cursor). It is a content/config repo: there is no application code and no build step. The only tests cover the format of the skills and the scripts that ship inside them (`make test`). "Correctness" here means each artifact is valid for its target tool and works when dropped into a consumer's environment.
 
 Because it is public and reusable, every artifact must be **clean of personal and prior-project data**. No employer names, internal URLs, ticket IDs, secrets, file paths from private repos, or learnings that only make sense inside one codebase. Keep learnings *isolated* — phrased generically so they apply anywhere.
 
@@ -66,6 +66,7 @@ Substitutes from other providers are acceptable **only if they match on both axe
 
 - Write artifact bodies in plain, tool-neutral language. Avoid assuming a specific local environment.
 - Keep frontmatter `description` action-oriented and specific — it is what each tool uses to decide when to trigger the skill/agent. Keep it under 500 characters: every session loads all of them.
+- **Skills follow the [Agent Skills specification](https://agentskills.io/specification).** `make test` checks each one: frontmatter fields, name, description length, links, and a `SKILL.md` under 500 lines and 5,000 tokens. Put detail that only some runs need in `references/`, and say in `SKILL.md` when to read it.
 - Validate by structure (valid frontmatter, required keys present, name unique). A script that ships inside a skill gets tests in `tests/`; run them with `make test`.
 - **Specs have one format.** Anything here that writes, cites or checks a requirement spec follows the `writing-specs` skill: one HTML file per spec, permanent IDs such as `FEAT-LOAN-001.R1.S1`, and a state on every scenario. Point at that skill; don't restate its rules or invent a second format. The `figma-specs` snapshots are data, not requirement specs, and keep their own layout.
 - **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode between agents and in loop ticks to conserve tokens, write the final report to the operator in plain, short sentences, and write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

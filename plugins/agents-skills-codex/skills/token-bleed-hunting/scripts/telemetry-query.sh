@@ -61,6 +61,10 @@ VECTOR='if .status != "success" then "error: \(.error // .status)"
     | "\(if $l == "" then "-" else $l end)\t\(.value[1])"
   end'
 
+case ${1:-} in
+  -h|--help) sed -n '2,25{s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
+esac
+
 mode=${1:-}
 [ $# -ge 2 ] || die "usage: telemetry-query.sh prom|loki|floor '<query>' [...]"
 query=$2

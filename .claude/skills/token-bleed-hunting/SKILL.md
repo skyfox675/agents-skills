@@ -27,7 +27,7 @@ Project-agnostic; the adopting project defines these in its own `CLAUDE.md`.
 | `<baseline-window>` | The comparison window before it. Default the prior `28d` |
 | `<min-sessions>` | Minimum sessions in a window before any number is trusted. Default `20` |
 
-If `<repo-filter>` is not set, nothing measured can be attributed to this repo, so fixing that comes first. `OTEL_METRICS_INCLUDE_REPOSITORY=1` derives the repo from git, so setting it once in user or managed settings tags every repo. Report that as the recommendation. If the operator wants it per repo instead, the lane's first job is a PR that sets it in the repo's `.claude/settings.json` `env` block (see [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md) § Setup). That setup PR is exempt from `<min-sessions>` and the baseline: it enables measurement and claims no saving. Until the filter exists, scope queries to Claude Code only (`service_name="claude-code"`, or `exported_job="claude-code"` behind a collector's Prometheus exporter), mark every finding **unattributed**, and open no fix PR.
+If `<repo-filter>` is not set, nothing measured can be attributed to this repo, so fixing that comes first: read "No repo filter yet" in [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md). Until the filter exists, mark every finding **unattributed** and open no fix PR.
 
 ## The one rule
 
@@ -44,20 +44,20 @@ Out of bounds, always:
 
 ## Step 0: classify the bleed
 
-Name the class before you open a file. Each class has a metric signal, a transcript confirmation and a harness-config lever.
+Name the class before you open a file. Each class has a metric signal and a harness-config lever. What confirms it in transcripts is in [`references/transcripts.md`](references/transcripts.md), for Step 2.
 
-| Class | Metric signal | Confirm in transcripts | Lever (harness config) |
-|---|---|---|---|
-| **Cache-busting** | Low cache-hit ratio; `cacheCreation` large relative to `cacheRead`; repeated near-full-prefix writes within a session | What changed in the prefix between turns: a model or effort switch mid-session, an MCP server connecting late, a tool denied mid-session, a hook or instruction injecting volatile text (timestamps, live status dumps) | Stop the churn: pin the model per agent, load MCP servers up front, keep volatile text out of always-loaded files and hook output |
-| **Idle-gap re-writes** | Cache writes cluster after idle gaps longer than the cache TTL | Turn timestamps show long pauses before full re-writes | `promptCacheTtl` / `subagentPromptCacheTtl` `1h` in project settings, but only where the gap pattern repeats (a 1h write costs more than a 5m one) |
-| **Always-loaded bloat** | High **session floor**: input + cache tokens on each session's first request | Size of the `CLAUDE.md`/`AGENTS.md` chain, tool count, skill and agent description lengths, MCP servers loaded | Move rarely-needed sections to a skill or referenced doc; trim descriptions; disable MCP servers with zero calls in the window |
-| **Unbounded tool output** | High `tool_result_size_bytes` by `tool_name`; input tokens jump after specific tools | Which commands or reads return the bulk: full test logs, lockfiles, generated or vendored files, minified bundles | An instruction or agent prompt to use quiet flags, tail or grep logs; `permissions.deny` on reads of generated paths; ignore files; a hook that truncates output |
-| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | The work really is mechanical (lookups, listing, fixed-command-and-parse) | `model:` in that agent's frontmatter, or the dispatch instruction, set per `model-defaults.md` |
-| **Retry and permission churn** | `api_error` rate and `attempt` > 1; `tool_result` with `success=false` repeating; the same `tool_decision` reject recurring | A hook failing on every call, an instruction naming a path or command that no longer exists, a read-only command re-prompted every session | Fix the hook or the stale instruction; allowlist the read-only command |
-| **Compaction thrash** | Many `compaction` events per session; tokens re-climb after each | Long-running loops that keep raw logs in the main thread, then re-read after compacting | Delegate the bulky reads to subagents that return conclusions; split the agent; shrink the floor |
-| **Subagent overspawn** | `query_source=subagent` share high; `subagent_completed` `total_tokens` large and repeated for the same `agent_type` | Several subagents each loading the same files to answer overlapping questions | Tighter dispatch instructions: one investigator, a narrower brief, cheap tier for lookups |
-| **Redundant re-reads** | High `Read` count per session relative to distinct files | The same large file read many times in one session | A map or summary the agent can read once; instructions that point at the right section |
-| **Verbose output** | High `output` tokens per request (output is the most expensive token type) | Whole files echoed back, long recaps, repeated plans | Output-style or terse-mode instructions in always-loaded config |
+| Class | Metric signal | Lever (harness config) |
+|---|---|---|
+| **Cache-busting** | Low cache-hit ratio; `cacheCreation` large relative to `cacheRead`; repeated near-full-prefix writes within a session | Stop the churn: pin the model per agent, load MCP servers up front, keep volatile text out of always-loaded files and hook output |
+| **Idle-gap re-writes** | Cache writes cluster after idle gaps longer than the cache TTL | `promptCacheTtl` / `subagentPromptCacheTtl` `1h` in project settings, but only where the gap pattern repeats (a 1h write costs more than a 5m one) |
+| **Always-loaded bloat** | High **session floor**: input + cache tokens on each session's first request | Move rarely-needed sections to a skill or referenced doc; trim descriptions; disable MCP servers with zero calls in the window |
+| **Unbounded tool output** | High `tool_result_size_bytes` by `tool_name`; input tokens jump after specific tools | An instruction or agent prompt to use quiet flags, tail or grep logs; `permissions.deny` on reads of generated paths; ignore files; a hook that truncates output |
+| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | `model:` in that agent's frontmatter, or the dispatch instruction, set per `model-defaults.md` |
+| **Retry and permission churn** | `api_error` rate and `attempt` > 1; `tool_result` with `success=false` repeating; the same `tool_decision` reject recurring | Fix the hook or the stale instruction; allowlist the read-only command |
+| **Compaction thrash** | Many `compaction` events per session; tokens re-climb after each | Delegate the bulky reads to subagents that return conclusions; split the agent; shrink the floor |
+| **Subagent overspawn** | `query_source=subagent` share high; `subagent_completed` `total_tokens` large and repeated for the same `agent_type` | Tighter dispatch instructions: one investigator, a narrower brief, cheap tier for lookups |
+| **Redundant re-reads** | High `Read` count per session relative to distinct files | A map or summary the agent can read once; instructions that point at the right section |
+| **Verbose output** | High `output` tokens per request (output is the most expensive token type) | Output-style or terse-mode instructions in always-loaded config |
 
 Several classes usually overlap. Rank by tokens and cost, not by how interesting the class is.
 
@@ -82,7 +82,7 @@ Fewer than `<min-sessions>` in the window → report "insufficient sample" and s
 
 ## Step 2: DIAGNOSE and CONFIRM
 
-Metrics say how much. Transcripts say why. For the top-ranked class, pick three to five sessions where the signal is worst and have a cheap-tier subagent parse them per [`references/transcripts.md`](references/transcripts.md), returning counts and sizes only, never content.
+Metrics say how much. Transcripts say why. For the top-ranked class, pick three to five sessions where the signal is worst and have a cheap-tier subagent parse them with `scripts/transcript-stats.py`, per [`references/transcripts.md`](references/transcripts.md), returning counts and sizes only, never content.
 
 Write one sentence before touching any file: the mechanism, the file that causes it, and the expected saving. For example: *"Cache-hit ratio 38% vs 71% baseline: a hook in `.claude/settings.json:14` prints a fresh timestamp into context each turn, which rewrites the prefix. Expected: ratio back above 65%, about 1.2M cache-write tokens/week saved."*
 
@@ -171,7 +171,7 @@ Exactly one `token-bleed-hunter` per repo. Two collide on the same config files,
 
 ## Other harnesses
 
-Claude Code is the first-class target. For another harness, map its counters onto the same four buckets (fresh input, cache read, cache write, output) and the same derived metrics. Harnesses that emit the OpenTelemetry GenAI semantic conventions report `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` on their spans. Where a harness reports no cache split, the cache classes can't be measured: say so instead of guessing. The bleed classes, the capability rule and the privacy rule don't change.
+Claude Code is the first-class target. For another harness, read "Other harnesses" in [`references/claude-code-telemetry.md`](references/claude-code-telemetry.md). If it reports no cache split, the cache classes can't be measured: say so instead of guessing.
 
 ## Token discipline (caveman)
 
