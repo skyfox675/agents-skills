@@ -28,7 +28,7 @@ The first five are the defaults. The hunters and the agents of the spec refresh 
 
 ## The script
 
-Always go through the script. It picks the right agent name for a plugin or a project install, sets the title, the effort and the context size, and won't start a lane that is already running.
+Always go through the script. It picks the right agent name for a plugin or a project install, sets the title, the effort and the context size, and won't start a lane that is already running. It recognizes a background lane by its title, so tell the user not to rename one: a renamed lane would be started twice.
 
 ```bash
 python3 <skill>/scripts/lanes.py status
