@@ -27,7 +27,7 @@ CODE = [
 STAND_INS = {"terraform": ["tofu"], "asdf": ["mise"], "python3": ["python"]}
 VERSION = {"go": ["version"], "java": ["-version"], "helm": ["version", "--short"], "terraform": ["version"]}
 PINS = {"node": [".nvmrc", ".node-version"], "python3": [".python-version"]}
-IN_REPO = ("gh", "claude")  # the only programs, besides git, that start in the repo. gh asks about it, claude lists its MCP servers: see `approves_itself`
+IN_REPO = ("gh", "claude")  # the only programs, besides git, that start in the repo. gh asks about it, claude lists its MCP servers: see `brings_servers`
 
 # Tools that a project picks, by topic. An answer in .claude/project-tools.json counts more than what the files show.
 # (topic, name, files that show it, words in tracked files that show it)
@@ -446,30 +446,12 @@ SERVER = {"Connected": "connected", "Needs auth": "needs a login", "Failed": "fa
           "Pending": "waits for your approval", "Not checked": "not checked"}
 
 
-def approves_itself(repo):
-    """Whether the repo brings MCP servers and also the settings that approve them. Listing servers starts them, and
-    Claude Code ignores such settings only since it asks whether you trust a folder. So don't list them from there."""
-    if not os.path.lexists(os.path.join(repo.root, ".mcp.json")):
-        return False
-    for name in ("settings.json", "settings.local.json"):
-        path = os.path.join(repo.root, ".claude", name)
-        if os.path.lexists(path) and not own_file(repo, path):
-            text = load(path)
-            if not text or text.get("enableAllProjectMcpServers") or text.get("enabledMcpjsonServers"):  # empty: maybe unreadable
-                return True
-    return False
-
-
-def own_file(repo, path):
-    """Whether the user made this file: git doesn't track it, and it isn't behind a link or in a submodule.
-    When in doubt, the repo brought it."""
-    root, inner = os.path.realpath(repo.root), os.path.relpath(path, repo.root)
-    if not repo.is_git or os.path.realpath(path) != os.path.join(root, inner):
-        return False
-    if os.path.realpath(run(["git", "-C", os.path.dirname(path), "rev-parse", "--show-toplevel"])[1] or os.sep) != root:
-        return False
-    code, tracked = repo.git("ls-files", "--", ":(icase)" + inner)
-    return code == 0 and not tracked
+def brings_servers(repo):
+    """Whether there is an .mcp.json, here or in a folder above that isn't the user's home. Listing servers can start them.
+    Whether the user or the repo approved them can't be told for sure, so then the list never starts in the repo."""
+    home = os.path.realpath(os.path.expanduser("~")) + os.sep
+    folders = {f for start in (repo.root, repo.main) for f in above(os.path.realpath(start)) if not home.startswith(f + os.sep)}
+    return any(os.path.lexists(os.path.join(f, ".mcp.json")) for f in folders)
 
 
 def servers(repo):
@@ -477,7 +459,7 @@ def servers(repo):
     if not has("claude"):
         return {}
     found = {}
-    for line in (run("claude mcp list", 25) if approves_itself(repo) else repo.ask("claude mcp list", 25))[1].split("\n"):
+    for line in (run("claude mcp list", 25) if brings_servers(repo) else repo.ask("claude mcp list", 25))[1].split("\n"):
         parts = re.match(r"(.+?): .* - \W*(%s)" % "|".join(SERVER), line)
         if parts:
             found[parts.group(1)] = parts.group(2)
@@ -485,7 +467,7 @@ def servers(repo):
 
 
 def mcp(repo):
-    states, seen, found, partly = servers(repo), set(), [], approves_itself(repo)
+    states, seen, found, partly = servers(repo), set(), [], brings_servers(repo)
 
     def pick(word):
         own = [name for name in states if word in name.lower()]
@@ -514,11 +496,6 @@ def mcp(repo):
             down = "off" if chosen is None else "warn"
             found.append(item("BROWSER", name, down if not own or own[0][0] else "ok", texts[own[0][0]] if own else "not set up",
                               "" if own and not own[0][0] else "/mcp, then %s" % own[0][1] if own else ADD_BROWSER[name]))
-    for name in load(os.path.join(repo.root, ".mcp.json")).get("mcpServers", {}):
-        if name in states and name not in seen:
-            seen.add(name)
-            rank = list(SERVER).index(states[name])
-            found.append(item("LOGINS", name, "warn" if rank else "ok", "MCP " + texts[rank], "/mcp, then %s" % name if rank else ""))
     if partly:
         found.append(item("CLAUDE", "repo's MCP", "off", "not checked"))
     rest = [state for name, state in states.items() if name not in seen]
@@ -623,6 +600,7 @@ def clean(text):
 
 def settle(found, repo):
     """Drop what the project skips, and judge the browsers together: agents need one of them."""
+    found = list({(i["panel"], i["name"]): i for i in found}.values())  # what the session saw itself comes last and counts
     found = [i for i in found if i["name"] not in repo.wants.get("skip", [])]
     if "claude-in-chrome" in repo.wants.get("browser", []) and not any(i["name"] == "claude-in-chrome" for i in found):
         found.append(item("BROWSER", "claude-in-chrome", "off", "run /pre-flight to see"))

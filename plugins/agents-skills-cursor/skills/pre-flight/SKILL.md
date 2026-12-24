@@ -19,6 +19,7 @@ It only looks. It installs nothing, logs in nowhere, and never reads a secret or
 |---|---|
 | Claude in Chrome tools (`mcp__claude-in-chrome__…`) | `browser\|claude-in-chrome\|ok\|available`. If they are missing and the project chose this browser: `browser\|claude-in-chrome\|warn\|not connected\|/chrome` |
 | Atlassian tools with `TeamworkGraph` or `GraphContext` in the name | `issues\|teamwork graph\|ok\|available`. If there are Atlassian tools without these, `issues\|teamwork graph\|warn\|not offered`. No Atlassian tools at all: pass nothing |
+| Only if the repo has an `.mcp.json`: the tools of each server in it (`mcp__<server>__…`), of the browsers the project chose and of its issue tracker | `browser\|playwright\|ok\|available`, `issues\|jira\|ok\|available`, `logins\|<server>\|ok\|available`. If the tools are missing: `warn\|not connected\|/mcp`. The script doesn't look at these, because listing a repo's servers can start them |
 | `checks` in the repo's `.claude/project-tools.json` (see below) | one result for each |
 
 **2. Run the script** from the repo. It takes about 5 seconds.
@@ -44,7 +45,7 @@ If you are a lane or a sub-agent, put only the red lights in your report, and go
 | 🔴 | an agent that needs this will fail |
 | ⚪ | not needed, or another tool covers it |
 
-The project's own answers decide what is checked. Where there is no answer, the script goes by the repo's files: without Terraform files, no Terraform check. Agents need one browser, not all of them. `repo's MCP: not checked` means that the repo brings MCP servers and approves them itself, so the script didn't start them: the user should look at `.mcp.json` first.
+The project's own answers decide what is checked. Where there is no answer, the script goes by the repo's files: without Terraform files, no Terraform check. Agents need one browser, not all of them. `repo's MCP: not checked` means that the script left the servers in the repo's `.mcp.json` alone.
 
 ## The project's answers
 

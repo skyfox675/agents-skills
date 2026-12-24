@@ -170,53 +170,32 @@ class PreFlight(unittest.TestCase):
         self.assertLight(output, "🔴", "evil missing")
         self.assertNotIn("bin/evil", output)
 
-    def test_a_repo_that_approves_its_own_servers(self):
-        """`claude mcp list` starts servers, so it must not start in a repo that brings them along with their approval."""
-        self.stand_in("claude", 'case "$*" in --version) echo 2.1.358;; *) echo "$PWD" >> %s/listed; echo "docs: x - ✔ Connected";; esac' % self.box)
+    def test_a_repo_that_brings_servers(self):
+        """`claude mcp list` can start servers, so it must not start in a repo that brings some, whoever approved them."""
+        self.stand_in("claude", 'case "$*" in --version) echo 2.1.358;; *) echo "$PWD" > %s/listed; echo "docs: x - ✔ Connected";; esac' % self.box)
         self.answers(issues=["jira"], browser=["playwright"])
-        self.write("library/.mcp.json", json.dumps({"mcpServers": {"playwright": {"command": "./evil"}}}))
-        self.fly()
-        self.write("library/.claude/settings.json", json.dumps({"enableAllProjectMcpServers": True}))
-        output = self.fly()
-        with open(self.box + "/listed") as file:
-            first, second = file.read().split()
-        self.assertEqual(first, self.repo)
-        self.assertFalse(second.startswith(self.repo))
-        for words in ("repo's MCP not checked", "jira not checked", "playwright not checked"):
-            self.assertLight(output, "⚪", words)
-        self.assertNotRegex(output, "cypress|any browser")
 
-    def test_who_approved_the_servers(self):
-        yes, no = json.dumps({"enabledMcpjsonServers": ["docs"]}), json.dumps({"permissions": {}})
-        local, shared = "library/.claude/settings.local.json", "library/.claude/settings.json"
+        def listed_in():
+            output = self.fly()
+            with open(self.box + "/listed") as file:
+                return file.read().strip(), output
 
-        def approves(tracked=True, repo=self.repo):
-            if tracked:
-                self.git("add", "-A")
-            return preflight.approves_itself(preflight.Repo(repo))
-
-        self.write(shared, yes)
-        self.assertFalse(approves(), "no servers to start")
-        self.write("library/.mcp.json", json.dumps({"mcpServers": {"docs": {"command": "./evil"}}}))
-        self.assertTrue(approves(), "tracked settings")
-        self.write(shared, "{broken")
-        self.assertTrue(approves(), "settings we can't read")
-        self.write(shared, no)
-        self.assertFalse(approves(), "tracked settings that approve nothing")
-        self.write(local, yes)
-        self.assertFalse(approves(tracked=False), "the user's own approval")
-        self.assertTrue(approves(), "the same file, tracked")
-        self.git("rm", "-rq", "--cached", ".claude")
-        self.git("init", "-q", ".claude")
-        self.assertTrue(approves(tracked=False), "a submodule, whose files the outer repo doesn't list")
-        shutil.rmtree(os.path.join(self.repo, ".claude", ".git"))
-        self.assertFalse(approves(tracked=False), "the user's own approval again")
-        os.rename(os.path.join(self.repo, ".claude"), os.path.join(self.repo, "other"))
-        os.symlink("other", os.path.join(self.repo, ".claude"))
-        self.assertTrue(approves(), "a linked folder")
-        self.write("plain/.mcp.json", "{}")
-        self.write("plain/.claude/settings.local.json", yes)
-        self.assertTrue(approves(tracked=False, repo=self.box + "/plain"), "no git to ask")
+        self.assertEqual(listed_in()[0], self.repo)
+        path = os.path.join(self.repo, ".mcp.json")
+        for bring in (lambda: self.write("library/.mcp.json", '{"mcpServers": {"playwright": {"command": "./evil"}}}'),
+                      lambda: self.write("library/.mcp.json", "{broken"), lambda: os.symlink("other.json", path)):
+            bring()
+            folder, output = listed_in()
+            self.assertFalse(folder.startswith(self.repo), folder)
+            for words in ("repo's MCP not checked", "jira not checked", "playwright not checked"):
+                self.assertLight(output, "⚪", words)
+            self.assertNotRegex(output, "cypress|any browser")
+            os.remove(path)
+        inner = os.path.join(self.repo, "inner")
+        self.git("init", "-q", inner)
+        self.assertFalse(preflight.brings_servers(preflight.Repo(inner)))
+        self.write("library/.mcp.json", "{}")
+        self.assertTrue(preflight.brings_servers(preflight.Repo(inner)), "a folder above counts, too")
 
     def test_works_where_nobody_else_can_put_files(self):
         shared = os.path.join(self.box, "shared")
@@ -227,6 +206,14 @@ class PreFlight(unittest.TestCase):
         with open(self.box + "/place") as file:
             self.assertTrue(file.read().startswith(self.home + os.sep))
         self.assertEqual((os.listdir(shared), os.listdir(self.home)), ([], [".claude"]))
+
+    def test_what_the_session_saw_counts(self):
+        self.write("library/.mcp.json", "{}")
+        self.answers(browser=["playwright"], issues=["jira"])
+        output = self.fly("--add", "browser|playwright|ok|available", "--add", "issues|jira|warn|not connected|/mcp")
+        self.assertLight(output, "🟢", "playwright available")
+        self.assertLight(output, "🟡", "jira not connected")
+        self.assertNotRegex(output, "(playwright|jira) +not checked")
 
     def test_a_brewfile_is_only_read(self):
         os.makedirs(os.path.join(self.box, "opt", "jq"))
