@@ -51,7 +51,9 @@ For any other tool, or if you would rather copy the raw files into your own proj
 
 3. **Add the MCPs you need.** Optional. The Jira, AWS, browser, and Figma commands each need a matching MCP. Install only the ones for the flows you actually use, and register each under the server key shown in [MCPs and external tools](#mcps-and-external-tools).
 
-4. **Use it.** Type `/` in the chat to list the commands, or just describe your task and let the skills and agents pick themselves.
+4. **Check that you're ready.** In your project, run `/project-init` once to say which tools it uses, then [`/pre-flight`](#ready-for-takeoff-project-init-and-pre-flight) on each computer.
+
+5. **Use it.** Type `/` in the chat to list the commands, or just describe your task and let the skills and agents pick themselves.
 
 Open your tool's section and ignore the rest.
 
@@ -222,6 +224,8 @@ A common flow: groom a vague ticket, size it with recon, build it with dispatch,
 
 | Command (GitHub / Jira) | What it does |
 |---|---|
+| `/project-init` | Asks which tools the project uses (code host, issues, CI/CD, cloud, secrets, logins, browser) and saves the answers as defaults for every agent. Run it again to change one. |
+| `/pre-flight` | Checks your computer for everything the agents need, and shows a cockpit of lights with the exact fix for each gap. |
 | `/gh-issue` · `/jira-issue` | Files a fully groomed bug or feature ticket from a one-line description. It reads the code, verifies evidence, checks for duplicates, and labels it. |
 | `/gh-issue-use-aws` · `/jira-issue-use-aws` | Same, plus a read-only AWS dig (logs, config, CloudTrail) so the ticket carries a cloud-traced root cause. |
 | `/gh-issue-use-browser` · `/jira-issue-use-browser` | Same, plus a live browser repro on whatever browser MCP is connected (Chrome, Playwright, or Cypress). It watches network, console, and DOM. |
@@ -238,12 +242,42 @@ A common flow: groom a vague ticket, size it with recon, build it with dispatch,
 | `/rescue` | Unsticks a stuck PR or a failing environment: red CI, merge conflict, blocked review. |
 | `/kill` | Emergency brake. Kills runaway agents when the machine is overloaded, then salvages their work. |
 
+#### Ready for takeoff: /project-init and /pre-flight
+
+Agents fail in dull ways: an expired login, a missing command, a browser that isn't connected. These two find that out first. They work in a normal session, in `dev-director` and in every lane.
+
+**`/project-init`, once per project.** It looks at the repo, then asks where code, issues and CI/CD live, which cloud, how the app runs, where secrets are kept, and which browser agents should drive. The answers go into `.claude/project-tools.json`, and as a short block into `CLAUDE.md` or `AGENTS.md`, where every agent reads them. Commit both files. They say where a secret is kept, never the secret.
+
+**`/pre-flight`, on each computer.** It checks this computer against those answers, or against the repo's files if there are none:
+
+```text
+✈  PRE-FLIGHT  library-app   █████████████████████░░░░ 84% ready   4.8 s
+
+╭─ 🟢 CODE ──────────────────────────────╮  ╭─ 🔴 CLOUD ─────────────────────────────╮
+│ 🟢 git     2.54.0                      │  │ 🔴 aws library-dev login expired       │
+│ 🟢 node    24.16.0                     │  │ 🟢 docker          running             │
+│ 🟢 python3 3.15.3                      │  ╰────────────────────────────────────────╯
+╰────────────────────────────────────────╯  ╭─ 🟡 BROWSER ───────────────────────────╮
+╭─ 🟢 CLAUDE ────────────────────────────╮  │ 🟢 claude-in-chrome available          │
+│ 🟢 sub-agents  64 at once              │  │ 🟡 playwright       not set up         │
+│ 🟢 depth       3 levels                │  ╰────────────────────────────────────────╯
+│ 🟢 permissions auto                    │
+╰────────────────────────────────────────╯
+
+🔴 FIX   aws sso login --profile library-dev   (deploy-watcher and /gh-issue-use-aws need it)
+🟡 SOON  claude mcp add playwright -- npx -y @playwright/mcp@latest
+```
+
+It only looks: it installs nothing, logs in nowhere, and reads no secret. The script also runs nothing that the repo brings along, so you can use it in a repo you just cloned. In Claude Desktop you get a table. For full color in a terminal, run `preflight.py` in `.claude/skills/pre-flight/scripts/` yourself.
+
 ### Skills (load automatically)
 
 These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so you rarely call them by hand.
 
 | Skill | What it does |
 |---|---|
+| `project-init` | Behind `/project-init`: looks at the repo, asks you, then stores the answers in `.claude/project-tools.json` and a short block in `CLAUDE.md` or `AGENTS.md`. |
+| `pre-flight` | Behind `/pre-flight`: a script that checks commands, logins, MCP servers, secrets tools, browsers and Claude Code's limits in about 5 seconds. Only looks. |
 | `dispatching-subagents` | Turns a ready ticket into a running implementation agent and a PR. |
 | `driving-prs-to-merge` | Gets an opened PR all the way to merged: CI triage, review threads, conflicts, merge queue. |
 | `pr-comments` · `pr-checks` · `pr-cleanup` | Single-lane interval watchers. One drives review threads to resolved and arms auto-merge, one keeps CI green and the merge queue healthy, one tidies up after PRs close. |

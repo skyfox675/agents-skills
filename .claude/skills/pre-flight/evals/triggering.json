@@ -1,0 +1,11 @@
+[
+  {"query": "/pre-flight", "should_trigger": true, "expected": "pre-flight", "note": "By name."},
+  {"query": "New laptop. Is everything set up for the agents to work in this repo?", "should_trigger": true, "expected": "pre-flight", "note": "The main use."},
+  {"query": "The deploy watcher says it has no AWS credentials. What else am I not logged in to?", "should_trigger": true, "expected": "pre-flight", "note": "An agent failed on a missing login."},
+  {"query": "Which CLIs and MCP servers am I missing here?", "should_trigger": true, "expected": "pre-flight", "note": "Missing tools."},
+
+  {"query": "Start the PR lanes.", "should_trigger": false, "expected": "directing-lanes", "note": "Starting work, not checking the computer."},
+  {"query": "Dev is down, the deploy failed.", "should_trigger": false, "expected": "deploy-watching", "note": "The environment, not this computer."},
+  {"query": "Allow npm commands without asking me.", "should_trigger": false, "expected": null, "note": "Changing a setting."},
+  {"query": "Why is my MacBook's disk full?", "should_trigger": false, "expected": null, "note": "General computer help."}
+]

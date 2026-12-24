@@ -21,6 +21,10 @@ so the Codex payload is skills only. Its agents ship as .codex/agents/ instead.
 The Claude payload also takes .claude/hooks: agent-guard.py, and the hooks.json that wires
 it, because Claude Code ignores hooks in a plugin agent's own frontmatter.
 
+A command with the name of a skill, such as pre-flight, stays out of the Claude payload. In a
+plugin the command would hide the skill, so nobody could load its instructions, and the skill
+answers to /<name> by itself. The other tools need the command, so their mirrors keep it.
+
 The mirrors are produced by sync-agents.py and sync-commands.py, so run those first
 (the Makefile's `sync` target already orders them ahead of this script).
 
@@ -76,6 +80,9 @@ def collect(payload):
                     for f in sorted(filenames):
                         full = os.path.join(dirpath, f)
                         files[os.path.join(sub, os.path.relpath(full, src))] = full
+    if payload.get("commands", ("",))[0] == ".claude/commands":
+        for name in {r.split(os.sep)[1] for r in files if r.startswith("skills" + os.sep)}:
+            files.pop(os.path.join("commands", name + ".md"), None)
     return files
 
 

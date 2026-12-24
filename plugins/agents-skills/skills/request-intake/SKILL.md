@@ -23,6 +23,8 @@ If a message holds several requests, list them in one line each and route each o
 | names an existing issue that isn't clear yet | a groomer |
 | asks how big an issue is, or how it would be built | a sizer |
 | wants the existing code written up as specs | the `spec-init` or `spec-refresh` lane, in the `directing-lanes` skill |
+| asks whether their computer is ready, or an agent failed on a missing login, command or MCP server | nobody; run the `pre-flight` skill yourself |
+| says which tools the project uses, or an agent used the wrong one | nobody; ask by the `project-init` skill yourself. Have a worker commit the result and open the PR |
 | says a PR is stuck | `pr-checks` or `pr-comments` if that lane is running, else a rescuer |
 | says an environment is down | a rescuer. This goes before everything else |
 
@@ -44,7 +46,7 @@ Dispatch whoever a request needs, and several at once when they don't depend on 
 
 **Never dispatch an agent that builds,** such as `implementer`. Building starts from the backlog.
 
-The `gh-issue` commands have `jira-issue` twins. Use the tracker that the project's CLAUDE.md names, else GitHub. Commands and agents from a plugin carry its name in front, such as `/agents-skills:gh-issue`.
+The `gh-issue` commands have `jira-issue` twins. Use the tracker that the project's CLAUDE.md names (`/project-init` sets it), else GitHub. Commands and agents from a plugin carry its name in front, such as `/agents-skills:gh-issue`.
 
 Start each one in the background, so that you stay free for the user, and give it:
 

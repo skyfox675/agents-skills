@@ -95,6 +95,11 @@ class SkillFormat(unittest.TestCase):
         self.assertLessEqual(len(text.splitlines()), MAX_LINES, "move detail to references/")
         self.assertLessEqual(len(body) // CHARS_PER_TOKEN, MAX_TOKENS, "move detail to references/")
 
+    def test_no_plugin_command_hides_a_skill(self):
+        plugin = os.path.join(ROOT, "plugins", "agents-skills")
+        commands = {f[:-3] for f in os.listdir(os.path.join(plugin, "commands"))}
+        self.assertEqual(commands & set(os.listdir(os.path.join(plugin, "skills"))), set())
+
     @for_each_skill
     def test_commands_it_names_exist(self, path, text):
         for command in re.findall(r"`/(?:agents-skills:)?((?:gh-issue|jira-issue|spelunking|figma|dispatch|rescue|kill)[a-z-]*)[ `]", text):
