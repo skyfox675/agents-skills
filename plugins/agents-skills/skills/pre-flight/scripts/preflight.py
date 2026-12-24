@@ -449,10 +449,27 @@ SERVER = {"Connected": "connected", "Needs auth": "needs a login", "Failed": "fa
 def approves_itself(repo):
     """Whether the repo brings MCP servers and also the settings that approve them. Listing servers starts them, and
     Claude Code ignores such settings only since it asks whether you trust a folder. So don't list them from there."""
-    if not load(os.path.join(repo.root, ".mcp.json")).get("mcpServers"):
+    if not os.path.lexists(os.path.join(repo.root, ".mcp.json")):
         return False
-    texts = [load(os.path.join(repo.root, ".claude", name)) for name in ("settings.json", "settings.local.json") if ".claude/" + name in repo.files]
-    return any(text.get(key) for text in texts for key in ("enableAllProjectMcpServers", "enabledMcpjsonServers"))
+    for name in ("settings.json", "settings.local.json"):
+        path = os.path.join(repo.root, ".claude", name)
+        if os.path.lexists(path) and not own_file(repo, path):
+            text = load(path)
+            if not text or text.get("enableAllProjectMcpServers") or text.get("enabledMcpjsonServers"):  # empty: maybe unreadable
+                return True
+    return False
+
+
+def own_file(repo, path):
+    """Whether the user made this file: git doesn't track it, and it isn't behind a link or in a submodule.
+    When in doubt, the repo brought it."""
+    root, inner = os.path.realpath(repo.root), os.path.relpath(path, repo.root)
+    if not repo.is_git or os.path.realpath(path) != os.path.join(root, inner):
+        return False
+    if os.path.realpath(run(["git", "-C", os.path.dirname(path), "rev-parse", "--show-toplevel"])[1] or os.sep) != root:
+        return False
+    code, tracked = repo.git("ls-files", "--", ":(icase)" + inner)
+    return code == 0 and not tracked
 
 
 def servers(repo):

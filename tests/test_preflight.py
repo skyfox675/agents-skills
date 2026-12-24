@@ -186,6 +186,38 @@ class PreFlight(unittest.TestCase):
             self.assertLight(output, "⚪", words)
         self.assertNotRegex(output, "cypress|any browser")
 
+    def test_who_approved_the_servers(self):
+        yes, no = json.dumps({"enabledMcpjsonServers": ["docs"]}), json.dumps({"permissions": {}})
+        local, shared = "library/.claude/settings.local.json", "library/.claude/settings.json"
+
+        def approves(tracked=True, repo=self.repo):
+            if tracked:
+                self.git("add", "-A")
+            return preflight.approves_itself(preflight.Repo(repo))
+
+        self.write(shared, yes)
+        self.assertFalse(approves(), "no servers to start")
+        self.write("library/.mcp.json", json.dumps({"mcpServers": {"docs": {"command": "./evil"}}}))
+        self.assertTrue(approves(), "tracked settings")
+        self.write(shared, "{broken")
+        self.assertTrue(approves(), "settings we can't read")
+        self.write(shared, no)
+        self.assertFalse(approves(), "tracked settings that approve nothing")
+        self.write(local, yes)
+        self.assertFalse(approves(tracked=False), "the user's own approval")
+        self.assertTrue(approves(), "the same file, tracked")
+        self.git("rm", "-rq", "--cached", ".claude")
+        self.git("init", "-q", ".claude")
+        self.assertTrue(approves(tracked=False), "a submodule, whose files the outer repo doesn't list")
+        shutil.rmtree(os.path.join(self.repo, ".claude", ".git"))
+        self.assertFalse(approves(tracked=False), "the user's own approval again")
+        os.rename(os.path.join(self.repo, ".claude"), os.path.join(self.repo, "other"))
+        os.symlink("other", os.path.join(self.repo, ".claude"))
+        self.assertTrue(approves(), "a linked folder")
+        self.write("plain/.mcp.json", "{}")
+        self.write("plain/.claude/settings.local.json", yes)
+        self.assertTrue(approves(tracked=False, repo=self.box + "/plain"), "no git to ask")
+
     def test_works_where_nobody_else_can_put_files(self):
         shared = os.path.join(self.box, "shared")
         os.makedirs(shared)
