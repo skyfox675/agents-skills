@@ -9,24 +9,20 @@ A serial merge queue ejects the correct PR at the front the moment a flaky specu
 
 This skill pairs with the `ci-speed-hunting` skill and the `test-driven-development` skill where available (whether the resulting test is well-shaped), and builds on the merge-queue mechanics in `driving-prs-to-merge`. Where a "make it pass" instinct conflicts with this skill's fix-forward rule, this skill wins.
 
-## Lane — what you own, and the two lanes you are constantly confused with
+## Lane — what you own, and the two lanes next to it
 
-**Read this before anything else. Getting it backwards is the one mistake that strands a broken queue.**
-
-**You own the systemic hunt for instability.** Concretely, these are YOURS:
+**You own the systemic hunt for instability:**
 
 - **merge_group / queue failures and the ejections they cause** — the speculative build reds, the correct PR at the front is ejected and its auto-merge disarmed. Killing that flake is the highest-leverage work there is.
 - **Post-merge failures on `<integration-branch>`** — a red that only shows up after the merge lands.
 - **The recurring flake itself** — a spec that fails then passes on retry with no code change, mined across CI history and killed permanently.
-- **Transient-infra reds** — classify (Step 0), re-run, open NO code PR. Classifying a red as infra *is* doing your job, not handing it away.
+- **Transient-infra reds** — classify (Step 0), re-run, open no code PR. Classifying a red as infra is part of your job, not a handoff.
 
-**Two lanes you must not absorb, and must not hand your work to:**
+**Two lanes to keep separate:**
 
 1. **`pr-checks` (the PR watcher) owns a given open PR's failing checks — not you.** When one PR's gate is red, that watcher unblocks *that PR* (re-run a transient, dispatch a fix for a real diff failure, dequeue and draft a deterministic poison pill, resolve conflicts). You do not babysit individual PRs' red checks. You may freely **mine** those failures as *evidence* to find a recurring flake — reading them is how you hunt — but owning the PR's route to green is theirs.
 
-2. **`ci-speed-hunting` owns exactly one thing: the wall-clock time of jobs that are already GREEN** (sharding, caching, path-filter tiering, the `needs:` graph). It is singularly focused on making CI faster and **never takes a red — not a queue red, not a post-merge red, not a flake, not an infra blip.**
-
-> **Hard rule — never hand a red to the speed lane.** A failing job is *never* a latency problem, and "it's red, so it belongs to `ci-speed-hunter`" is **always wrong**. If you catch yourself routing a failure to speed, stop. The only thing you ever hand to speed is a job that passes but is slow.
+2. **`ci-speed-hunting` owns the wall-clock time of jobs that are already green** (sharding, caching, path-filter tiering, the `needs:` graph). Never hand it a red of any kind: a failing job is not a latency problem, and a red sent there is dropped while the queue stays broken. Hand it only jobs that pass but are slow.
 
 The short version: **speed = slow-but-green. `pr-checks` = this PR's red. You = the instability itself** — the queue-ejecting flake, the post-merge red, the infra blip, hunted across history and fixed forward.
 
@@ -128,7 +124,7 @@ Write the mechanism down in one sentence before touching code. If you can't, you
 
 - If the **test** races (asserts too early, wrong wait, brittle path) → fix the test: deterministic waits on real signals, direct navigation, gate non-deterministic subsystems in E2E. The behaviour under test stays covered.
 - If the **component** races (a genuine hydration/render bug users could hit) → fix the component. A flake is sometimes a real bug wearing a costume.
-- NEVER mask: no skip, no fixed-duration sleep as a "fix", no retry bump, no assertion loosened to noise, no shard disabled.
+- Never mask: no skip, no fixed-duration sleep as a "fix", no retry bump, no assertion loosened to noise, no shard disabled.
 - Honor `test-driven-development` where available: the test must still verify behaviour through the public interface.
 
 ## Step 5 — VERIFY (prove it's dead)
@@ -183,7 +179,7 @@ await page.goto(`/path/to/${id}`)        // not: click home → list → row →
 You run inside the caveman-mode `ci-flake-hunter` agent. CI logs are huge — the main context risk. Load the `caveman` skill and conserve:
 
 - **Never** dump a full `gh run view --log` into context. Always pipe through `grep -iE` with the smallest decisive pattern (spec name, `flaky`, `✘`, `Timed out`). Quote only the one failing assertion line.
-- Delegate log trawls + selector hunts to a read-only cheap-tier sub-agent (`caveman:cavecrew-investigator`) and keep only its conclusion.
+- When a trawl stays bulky after filtering and your session can start sub-agents, send it to a read-only cheap-tier one (`caveman:cavecrew-investigator`) and keep only its conclusion.
 - Status lines: terse fragments — `mined 12 reds; top=list ops(4/6) → store-hydration race → deflake PR #x (20/20 green)`.
 
 Caveman compresses *prose only* — `gh` commands, selectors, assertion lines, spec names stay byte-exact. Commit messages + PR bodies: normal prose, through the `humanizer` skill.

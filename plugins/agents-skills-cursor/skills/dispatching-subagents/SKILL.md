@@ -32,7 +32,7 @@ Every value below is project-specific. The adopting project must define these in
 | Test-layer menu | `<test-layers>` | unit / integration / smoke / E2E |
 | Bot reviewer(s) | `<bot-reviewer>` | the project's automated PR-review bot, if any |
 
-The operator login is never a binding: resolve it at session start with `gh api user --jq .login`. Hardcoded logins in dispatch templates are a documented hazard — a stale login can sit in a template for weeks while a different operator runs the sessions.
+The operator login is never a binding: resolve it at session start with `gh api user --jq .login`. A hardcoded login goes stale in the template while a different operator runs the sessions.
 
 ## 1. Selecting the next issue
 
@@ -52,21 +52,21 @@ After picking, read the issue's control fields — they drive model and effort s
 gh issue view <N> --json labels
 ```
 
-Skip anything carrying the project's hold marker (e.g. a `do-not-dispatch` label, or the equivalent status/field in Jira) — see the control-field skill. Holds must be honored from the machine-readable field, not just remembered from comments; explicit "do not implement" comments have failed to stop a dispatch that broke a deploy for hours.
+Skip anything carrying the project's hold marker (e.g. a `do-not-dispatch` label, or the equivalent status/field in Jira) — see the control-field skill. Holds must be honored from the machine-readable field, not just remembered from comments, which a dispatch query never sees.
 
 ## 2. Resolving model and effort
 
-Resolve both from three sources, highest precedence first: (1) an explicit operator chat instruction for this dispatch always wins, even over the issue's control fields; (2) the issue's control fields (a model field like `agent-model:*`, an effort field like `agent-effort:*`) are the persistent per-issue knob; (3) defaults — `<workhorse-model>` for anything that writes or modifies code, `<cheap-model>` only for narrow mechanical tasks where errors are immediately visible, `<premium-models>` never on your own initiative. A premium-model setting counts as the operator's explicit instruction. If still ambiguous, default to `<workhorse-model>` and proceed. Pass the model explicitly on every Agent call. Effort has no API parameter — translate the field into a prose directive inside the brief. Full taxonomy, tier rationale, incident evidence, and the deliberate absence of a cheap-tier setting: see the control-field skill.
+Resolve both from three sources, highest precedence first: (1) an explicit operator chat instruction for this dispatch always wins, even over the issue's control fields; (2) the issue's control fields (a model field like `agent-model:*`, an effort field like `agent-effort:*`) are the persistent per-issue knob; (3) defaults — `<workhorse-model>` for anything that writes or modifies code, `<cheap-model>` only for narrow mechanical tasks where errors are immediately visible, `<premium-models>` never on your own initiative. A premium-model setting counts as the operator's explicit instruction. If still ambiguous, default to `<workhorse-model>` and proceed. Pass the model explicitly on every Agent call. Pass a set effort level as `effort` on the same call; where the tool has no effort setting, put the control-field skill's directive in the brief. Full taxonomy, tier rationale, and the deliberate absence of a cheap-tier setting: see the control-field skill.
 
 **Premium-access fallback.** If an issue carries a premium-model setting and your session cannot dispatch on that model, release the claim and leave the setting in place so an operator session with access picks it up. See the control-field skill for the full fallback steps.
 
 ## 3. Lock before dispatch
 
-Claim the issue before spawning the agent, never after — the window between dispatch and lock is exactly when concurrent operators double-claim. The claim has **three signals**: the claim marker (`<claim-label>` or the tracker's claim field), the assignee set to your resolved operator login, and a machine-parseable lock comment. Re-verify the assignee list is empty immediately before locking; queue/status markers alone are not authoritative — a stale `ready-to-dispatch` marker has caused multiple double-locked issues. Full protocol, lock-comment format, and stale-expiry: see the issue-locking skill.
+Claim the issue before spawning the agent, never after — the window between dispatch and lock is exactly when concurrent operators double-claim. The claim has **three signals**: the claim marker (`<claim-label>` or the tracker's claim field), the assignee set to your resolved operator login, and a machine-parseable lock comment. Re-verify the assignee list is empty immediately before locking; queue/status markers alone are not authoritative — `ready-to-dispatch` persists after another operator claims. Full protocol, lock-comment format, and stale-expiry: see the issue-locking skill.
 
 ## 4. The dispatch brief — eight required sections
 
-This is the core of the skill. Every section earned its place by a failure class that occurred when it was omitted. Include all eight; the toolchain and hygiene blocks go in verbatim (placeholders substituted), not summarized — they are "LEARNED FROM RESCUES" and their omission is the most-repeated source of failed pushes.
+This is the core of the skill. Include all eight sections. The toolchain and hygiene blocks go in verbatim (placeholders substituted), not summarized: leaving them out is the most common cause of failed pushes.
 
 ### (a) Issue reference — the body is the spec
 
@@ -110,17 +110,16 @@ If `<toolchain-prefix>` is empty, state explicitly in the brief that no prefix i
 
 ### (d) Pre-push hygiene — verbatim block
 
-Include this block verbatim (substitute placeholders). Each rule is a previously-paid rescue:
+Include this block verbatim (substitute placeholders). Each rule prevents a failed push or a merge conflict:
 
 ```
 PRE-PUSH HYGIENE (non-negotiable):
-1. If the project runs pre-push verification hooks (<hook-cost>): ALWAYS
+1. If the project runs pre-push verification hooks (<hook-cost>): run
    `git fetch origin <integration-branch> && git rebase
-   origin/<integration-branch>` immediately before your FIRST push —
-   never push on a stale base to "see if CI passes". If a sibling PR
-   merged shared files while you worked, pushing on a stale base burns
-   that entire run and the hook rejects you anyway for being behind.
-   Rebase FIRST, then push — every time, including the first.
+   origin/<integration-branch>` immediately before every push, including
+   the first. Never push on a stale base to "see if CI passes": if a
+   sibling PR merged shared files while you worked, the hook runs in full
+   and then rejects the push for being behind.
 2. After every rebase, run `<lockfile-install-cmd>` (if the ecosystem
    has one) so new transitive dependencies from sibling merges are present
    before any local verification runs. Missing-dependency failures (any
@@ -211,7 +210,7 @@ The return contract gives the orchestrator a clean handle for completion verific
 
 If two or more selected issues are file-disjoint AND logically independent, dispatch them in the same message with multiple Agent calls so they run concurrently — serial dispatch of independent work wastes wall-clock time.
 
-Default guideline when the operator has not set `<slot-count>`: 3–5 concurrent sub-agents. Above that, the merge pipeline backs up and every merge invalidates the other branches' bases — rebase-thrash cost exceeds the parallelism win. The authoritative cap is operator policy; see the **orchestrating-slots** skill. The cap bounds agents, not processes: each agent multiplies build-tool and test-runner concurrency, so on constrained machines also cap tool-level workers, or the host OOMs (unbounded parallelism has frozen a multi-GB workstation more than once this way). Slot accounting and event-driven refill belong to the **orchestrating-slots** skill.
+Default guideline when the operator has not set `<slot-count>`: 3–5 concurrent sub-agents. Above that, the merge pipeline backs up and every merge invalidates the other branches' bases — rebase-thrash cost exceeds the parallelism win. The authoritative cap is operator policy; see the **orchestrating-slots** skill. The cap bounds agents, not processes: each agent multiplies build-tool and test-runner concurrency, so on constrained machines also cap tool-level workers, or the host OOMs. Slot accounting and event-driven refill belong to the **orchestrating-slots** skill.
 
 ## 6. Stalled-agent recovery
 
@@ -247,42 +246,25 @@ Include in the new brief: "A prior agent on this issue stalled before pushing an
 
 ## 7. Verify, then trust — completion checks
 
-Agent completion reports are optimistic. Observed failure modes, each with its check:
+Agent completion reports are optimistic. Common failure modes, each with its check:
 
 - **Truncation at the final push/PR-open step** (heavy pre-push hooks, token exhaustion — agents end mid-"Now open the PR:"). Check `gh pr list --head <branch>`; if no PR, audit the worktree per section 6 and self-handle push + PR. Re-dispatching hits the same wall.
 - **Push "success" that never landed.** With pre-push hooks, `git push` exit 0 is unreliable from background shells. Verify `git ls-remote origin <branch>` matches the worktree's HEAD.
 - **Committed-but-unpushed fixes behind resolved review threads.** Verify `git -C <worktree> log origin/<branch>..HEAD` is empty before trusting a "resolved" state — the queue will otherwise merge pre-fix code.
-- **Dropped assignee or labels.** Roughly a quarter of agents drop the mandated `--assignee` flag even when the brief bolds it. After every dispatch: `gh pr view <N> --json assignees,labels` and repair via the API if missing (the REST assignee endpoint works even on merged PRs). Note that `gh pr edit` can exit 0 yet persist nothing — verify with `gh pr view --json <field>` after any edit.
+- **Dropped assignee or labels.** Agents often drop the `--assignee` flag even when the brief asks for it. After every dispatch: `gh pr view <N> --json assignees,labels` and repair via the API if missing (the REST assignee endpoint works even on merged PRs). Note that `gh pr edit` can exit 0 yet persist nothing — verify with `gh pr view --json <field>` after any edit.
 - **Summary that reads like a review, not an implementation.** An implementer describing its own work as a "security review" or "analysis" is a tell that real work is sitting uncommitted in the worktree. Check `git status` immediately.
 - **Wrong branch / primary checkout drift.** Verify the commits are on the expected branch in the expected worktree, not on the integration branch or the primary checkout.
 
 Only after these checks does the PR enter the merge-driving phase — see the **driving-prs-to-merge** skill — and the issue gets closed on merge per the issue-locking skill's release protocol.
 
-## 8. Anti-patterns
-
-Never do these; each is a previously-paid failure:
-
-1. **Dispatch on a premium model on your own initiative.** Premium is operator-only, via chat or the issue's control field — "this looks complex" self-judgment inflates cost; the operator decides per dispatch.
-2. **Refuse an operator's explicit premium request** (chat or control field). Both over- and under-escalation break the cost contract; the setting IS the instruction.
-3. **Ignore the issue's model/effort control fields** (`agent-model:` / `agent-effort:` or their tracker equivalents). They are the persistent operator control plane.
-4. **Dispatch without locking first.** Concurrent operators double-claim in exactly that window.
-5. **Dispatch two agents into the same file area** (or against a file an in-queue PR touches). Conflicts are checked at selection time, not discovered at merge time.
-6. **Omit the toolchain prefix or pre-push hygiene blocks** from the brief. The agent will fail the push and you will pay the rescue cost.
-7. **Tell an agent to `--no-verify` past a failing hook.** The hook is real; fix what it is flagging.
-8. **Tell an agent to `git rm` derived files.** They regenerate; the fix is to never `git add` them.
-9. **Hardcode an operator login** in the brief template. Resolve via `gh api user --jq .login` and verify on the opened PR — hardcodes rot and agents drop flags.
-10. **Pause the round to ask which model to use** when resolution is ambiguous. Default to `<workhorse-model>` and proceed.
-11. **Redo a stalled agent's implementation yourself** when nothing is salvageable. Re-dispatch on `-v2`; keep the audit trail clean.
-12. **Trust a completion report without the section-7 checks.** Verify PR existence, remote HEAD, assignee, and worktree cleanliness every time.
-
 ## Token discipline: caveman for ops, humanizer for prose
 
 This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
 Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
 
 ### Offload mechanical ops to a cheap-tier subagent
 
-The orchestrator's context is the expensive one — don't burn the workhorse/premium session on plumbing. Local mechanical work — `ls`/`grep`/`git status`, file/symbol lookups, listing issues or PRs, log triage, running a fixed command and parsing its output — goes to a **cheap-tier subagent** (the cheapest native model per platform: Haiku on Claude Code, Raptor Mini / GPT-mini on Copilot, free Auto on Cursor — see `MODEL-DEFAULTS.md`) that returns only the distilled, caveman-compressed answer. The main thread then spends a fraction of the tokens and keeps its context for judgement. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to `<cheap-model>` for the lookup. Never escalate a mechanical sub-step to workhorse/premium "just in case" — a wrong answer there is obvious at a glance, which is exactly why the cheap tier is safe for it.
+The orchestrator's context is the expensive one — don't burn the workhorse/premium session on plumbing. Local mechanical work — `ls`/`grep`/`git status`, file/symbol lookups, listing issues or PRs, log triage, running a fixed command and parsing its output — goes to a **cheap-tier subagent** (the cheapest native model per platform: `haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see `MODEL-DEFAULTS.md`) that returns only the distilled, caveman-compressed answer. The main thread then spends a fraction of the tokens and keeps its context for judgement. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to `<cheap-model>` for the lookup. Never escalate a mechanical sub-step to workhorse/premium "just in case" — a wrong answer there is obvious at a glance, which is exactly why the cheap tier is safe for it.

@@ -44,8 +44,8 @@ needed" escape described below.
 ## Core principle: the issue body IS the spec
 
 Dispatch briefs point at the issue body; they never paraphrase it — paraphrases
-go stale the moment the issue is edited, and stale paraphrases have caused
-shipped rework. So the body must clear this bar: **a sub-agent can pick the
+go stale the moment the issue is edited, and the agent then builds the old
+version. So the body must clear this bar: **a sub-agent can pick the
 issue up and ship a PR without asking the operator anything**. Every skipped
 section becomes a clarifying-question round-trip; every round-trip is a lost
 dispatch cycle. Keep design debate OUT of the body — agents treat body text as
@@ -219,14 +219,6 @@ bundled-issue protocol in gh-issue-locking (one lead lock, sibling
   Imperative operator phrasing ("update X") during a diagnostic session means
   "file an issue specifying X" unless implementation is explicitly delegated.
 
-## Filing anti-patterns (each named because it happened)
-
-- "X is broken" with no code refs or screenshots — forces twenty questions.
-- Design debate in the body — becomes accidental requirements; use comments.
-- One issue spanning many themes — throttles the whole merge pipeline.
-- The same issue filed under multiple type labels "hoping one matches".
-- Claiming (`<claim-label>` or assignee) at file time — see above.
-
 ---
 
 # Recon: triaging stub issues into dispatchable work
@@ -251,11 +243,11 @@ call and readable by multiple operators without shared memory. The companion
 requirements make partial classification *detectable*: a terminal label
 missing its companions is corrupted state, and a `needs-spec-input` issue
 carrying lane/priority labels gets picked up by careless filters as if ready.
-The dispatch filter selects only `ready-to-dispatch` — but labels go stale (in
-practice a stale label persisted after another operator claimed,
-double-locking four issues), so verify the assignee field is empty immediately
-before locking; see gh-issue-locking. The `ready-to-dispatch` bar is the filing
-grooming bar: the body alone lets an agent ship with zero round-trips.
+The dispatch filter selects only `ready-to-dispatch` — but labels go stale
+(one persists after another operator claims), so verify the assignee field is
+empty immediately before locking; see gh-issue-locking. The
+`ready-to-dispatch` bar is the filing grooming bar: the body alone lets an
+agent ship with zero round-trips.
 
 ## Why recon runs on `<cheap-model>` — and when it must not
 
@@ -308,7 +300,8 @@ Stop-at-first-match keeps the task inside a cheap model's reliability envelope.
    "configure webhook" without destination/format/auth); OR a deferred-tier
    subsystem with no decision logged in `<decision-records>`; OR a recorded
    code/spec deviation with no resolution; OR a UI requirement with no anchor
-   in `<design-source>`.
+   in `<design-source>`; OR a cited spec scenario marked `problem`, or one marked
+   `assumed` that the issue doesn't ask the operator to confirm.
 2. **LANE** → plumbing if likely-touched files include any `<shared-surfaces>`
    (purely additive changes, e.g. a new enum value, count as leaf). Use two
    evidence sources: the issue's Affected-code/Files metadata AND `git grep`
@@ -386,4 +379,4 @@ provisioned by the gh-issue-labels skill's `scripts/bootstrap-labels.sh`.
 
 Your recon, triage, and coordination chatter runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for that working output to conserve tokens, keeping all machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, the `RECON OK` / `RECON-ERROR` contract, `file:line` refs, code blocks).
 
-But the issue/ticket body IS the story — the durable artifact a human reads and an agent implements from. NEVER write it in caveman. Draft it in full natural prose, then run it through the `humanizer` skill before filing so it reads human-written, not AI-generated (it strips inflated phrasing, rule-of-three, em-dash overuse, vague attributions, and filler). Humanize the Symptom and Desired-behaviour narrative; leave the verified `file:line` evidence, the acceptance-criteria checklist, and the labels/fields exactly as specified — precision there beats prose.
+But the issue/ticket body IS the story — the durable artifact a human reads and an agent implements from. Don't write it in caveman. Draft it in full natural prose, then run it through the `humanizer` skill before filing so it reads human-written, not AI-generated (it strips inflated phrasing, rule-of-three, em-dash overuse, vague attributions, and filler). Humanize the Symptom and Desired-behaviour narrative; leave the verified `file:line` evidence, the acceptance-criteria checklist, and the labels/fields exactly as specified — precision there beats prose.

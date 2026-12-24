@@ -31,7 +31,7 @@ Define these in the adopting project's CLAUDE.md before running the loop. Refer 
 
 For `<claim-label>` and `<hold-label>` semantics (including why they must be machine-readable labels/fields, not comments): see the control-field skill and the issue-locking skill. **Label/field-name matching in jq filters is case-sensitive; the exact casing bootstrapped by the control-field skill's script is the only casing your queries may assume.**
 
-Operator logins are never hardcoded: resolve yours at runtime with `ME=$(gh api user --jq .login)`; peers are whoever else appears as issue/PR assignees. Treat slot counts and throttle policy as operator-set runtime state, not constants — in real use the cap changed many times across sessions.
+Operator logins are never hardcoded: resolve yours at runtime with `ME=$(gh api user --jq .login)`; peers are whoever else appears as issue/PR assignees. Treat slot counts and throttle policy as operator-set runtime state, not constants.
 
 ## The slot model
 
@@ -62,7 +62,7 @@ gh issue list --repo <repo-slug> --state open --sort created --limit 50 \
 gh pr list --search "Closes #<N>" --state open
 ```
 
-   The `(.assignees | length == 0)` filter is the multi-operator race guard — triage labels lie (in real use, `ready-to-dispatch` persisted after a peer claimed, double-locking 4 issues). Re-verify assignees are empty immediately before each lock; if the race re-check finds an active lock, drop the candidate and take the next rather than contest it. The open-PR probe catches "zombie" issues whose fix is already in flight or merged-but-unclosed.
+   The `(.assignees | length == 0)` filter is the multi-operator race guard — triage labels lie (`ready-to-dispatch` persists after a peer claims). Re-verify assignees are empty immediately before each lock; if the race re-check finds an active lock, drop the candidate and take the next rather than contest it. The open-PR probe catches "zombie" issues whose fix is already in flight or merged-but-unclosed.
 4. **Fill slots P0 → P1 → P2**, ascending `createdAt` within tier. Bundle same-surface issues (same page, same module) into a single dispatch — one agent, one worktree, one PR — instead of three agents racing on one file. Lock each issue per the issue-locking skill *before* dispatching; brief per the dispatching-subagents skill.
 5. **Reserve headroom**: keep ~25% of slots (2 of 8) free for inbound events. A fully-saturated orchestrator cannot rescue, sweep, or react, and events always come.
 
@@ -107,7 +107,7 @@ Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. Each state 
 Sub-agents truncate at the final push/PR-open step, drop mandated flags, and occasionally misreport success. The orchestrator owns final verification — on **every** agent completion, before counting the slot's work as done:
 
 1. **PR exists and is open** — `gh pr view <N> --json state,assignees,labels,autoMergeRequest`.
-2. **Assignee is `$ME`** — in real use ~25% of agents dropped `--assignee` even when the brief bolded it; re-add via API (works even post-merge). Assignee-scoped slot math and rescue scoping silently break without it.
+2. **Assignee is `$ME`** — agents often drop `--assignee` even when the brief asks for it; re-add via API (works even post-merge). Assignee-scoped slot math and rescue scoping silently break without it.
 3. **Required labels present; auto-merge armed** — apply/re-issue if dropped.
 4. **Worktree actually clean and pushed** — `git -C <worktree> status` and `git -C <worktree> log origin/<branch>..HEAD` must be empty. The dangerous case: an agent resolves its review threads (PR goes green and enqueues) while its actual fix sits committed-but-unpushed — the queue then merges pre-fix code under falsely-resolved threads. Also note `git push` exit 0 is unreliable under heavy pre-push hooks; trust `git ls-remote origin <branch>` matching local HEAD, not the exit code.
 5. **Diff free of scope creep** — skim the changed-file list against the brief.
@@ -140,7 +140,7 @@ gh issue close <N> --reason completed --comment "Resolved by PR #<PR-number> (me
 gh issue comment <N> --body "Session lock released — PR #<PR-number> merged."
 ```
 
-Handle multi-issue PRs (multiple `Closes #N` lines) by running the block for all of them. Leave the assignee in place — it remains a useful ownership-history signal. Also run this defensively during reconciliation: any claimed issue whose linked PR is already closed gets its lock released, and any candidate issue gets the pre-dispatch open-PR probe — zombie dispatches against already-merged work are a real, observed waste mode.
+Handle multi-issue PRs (multiple `Closes #N` lines) by running the block for all of them. Leave the assignee in place — it remains a useful ownership-history signal. Also run this defensively during reconciliation: any claimed issue whose linked PR is already closed gets its lock released, and any candidate issue gets the pre-dispatch open-PR probe, so no slot goes to work that has already merged.
 
 ## Multi-operator rules
 
@@ -148,7 +148,7 @@ Multiple orchestrator sessions may run against one repo. The assignee field is t
 
 - All slot accounting uses `--assignee "$ME"` only. Counting the union across operators double-throttles everyone.
 - Never rescue, comment on, push to, or re-arm another operator's PRs. A peer's genuinely stale lock (>24h with the PR closed) may be released per the issue-locking skill's fallback — coordinate via chat first when in doubt.
-- Operator holds must be **machine-readable labels/fields** in your pre-dispatch filter, never just comments. *Provenance, observed in real use:* four explicit "do not implement" comments on one issue failed to stop a sibling orchestrator's PR, which broke deploys for two hours. Comments are invisible to queries; labels/fields are not.
+- Operator holds must be **machine-readable labels/fields** in your pre-dispatch filter, never just comments. Comments are invisible to queries, so "do not implement" in a comment does not stop a sibling orchestrator; labels/fields do.
 - The pause sentinel (below) is shared — respect it regardless of who set it.
 
 ## Slot state tracking
@@ -250,7 +250,7 @@ Queue: <ready> ready · <blocked> blocked · <needs-input> needs-input
 
 ## Failure classes the orchestrator must recognize
 
-- **Undeclared dependency (workspace/monorepo projects; generalize to: a dependency satisfied only by environmental accident locally but absent in CI's clean install).** Merge-candidate CI does a fresh lockfile-frozen install, so an import that resolves only via hoisting on dev machines fails with "Cannot find module/package X" *only* in the merge group. Fix: declare the dep in the importing package's own manifest in a **small dedicated PR** — never bundled into the feature PR, because the dep promotion unblocks multiple queued PRs at once and shouldn't be hostage to one feature's CI. Corollary: after rebasing any worktree onto an integration tip that gained a dependency, re-run `<lockfile-install-cmd>` in that worktree before pre-push hooks can pass — bake this into briefs and run it during rescues. *Recurred three times in one observed session.*
+- **Undeclared dependency (workspace/monorepo projects; generalize to: a dependency satisfied only by environmental accident locally but absent in CI's clean install).** Merge-candidate CI does a fresh lockfile-frozen install, so an import that resolves only via hoisting on dev machines fails with "Cannot find module/package X" *only* in the merge group. Fix: declare the dep in the importing package's own manifest in a **small dedicated PR** — never bundled into the feature PR, because the dep promotion unblocks multiple queued PRs at once and shouldn't be hostage to one feature's CI. Corollary: after rebasing any worktree onto an integration tip that gained a dependency, re-run `<lockfile-install-cmd>` in that worktree before pre-push hooks can pass — bake this into briefs and run it during rescues.
 - **Usage-limit collapse.** When the org's model-usage limit hits, all concurrent sub-agents die near-simultaneously, leaving a mix of opened PRs and stale locks. Continuing to dispatch only burns more failures: cancel any loop trigger, release locks for issues without an open PR, and schedule a one-shot resume at the operator-stated reset boundary.
 - **Resource exhaustion.** Slot caps bound *agents*, not *processes*: build-tool concurrency × test-runner workers × browser instances × stacked worktrees can freeze the machine even at 3 agents. Pair any slot count with tool-level concurrency env caps, scoped verification commands in briefs, and worktree pruning — and note that env exports inside briefs do not reach git-hook subshells; caps must live in settings-level config.
 - **Stacked-PR loss.** When a dispatch must branch off another open PR (file overlap), the child opens as **draft with auto-merge disabled** until the parent lands; otherwise it can squash-merge into the parent *feature branch* and silently vanish when the parent is rebased and force-pushed. Mechanics in driving-prs-to-merge — the orchestrator's job is sequencing: dispatch agent 2 only after PR 1 opens, and flip the child to ready + re-arm only after the parent merges.
@@ -259,6 +259,6 @@ Queue: <ready> ready · <blocked> blocked · <needs-input> needs-input
 
 This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
 Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.

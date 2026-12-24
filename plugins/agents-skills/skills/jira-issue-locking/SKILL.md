@@ -53,14 +53,14 @@ atlassianUserInfo          → the current account (email, display name)
 lookupJiraAccountId(self)  → OPERATOR = <accountId>
 ```
 
-Use `OPERATOR` (the `accountId`) everywhere: issue assignee, the `operator=` field in lock comments, PR assignee (sub-agents must self-assign the same operator — see the dispatching-subagents skill), and `assignee = currentUser()` scoping. Do not hardcode an operator roster in docs or scripts: rosters drift. An illustrative procedure file once listed an identity that disagreed with the rest of its memory by one character — dynamic resolution from the auth context is the only value that cannot rot. A roster in project bindings is informational only.
+Use `OPERATOR` (the `accountId`) everywhere: issue assignee, the `operator=` field in lock comments, PR assignee (sub-agents must self-assign the same operator — see the dispatching-subagents skill), and `assignee = currentUser()` scoping. Do not hardcode an operator roster in docs or scripts: rosters drift, and only the identity resolved from the auth context stays correct. A roster in project bindings is informational only.
 
 ## Before you claim: the pre-claim check
 
 Run this gate immediately before every lock, even if a queue scan minutes ago said the issue was free.
 
 1. **Hold label.** If the issue carries `<hold-label>`, stop. It is operator-held work deliberately reserved for humans. If an agent claimed one in error, stop the agent and revert the claim.
-2. **Assignee must be empty.** Dispatch-readiness signals lie — in one observed case a `triage-ready-to-dispatch` state persisted after another operator claimed, producing four double-locked issues. The assignee field is the only authoritative claim gate; re-verify it is empty (JQL `assignee is EMPTY`, or `getJiraIssue` showing a null `assignee`) immediately before locking, because another operator may have claimed between your scan and now.
+2. **Assignee must be empty.** Dispatch-readiness signals lie: `triage-ready-to-dispatch` persists after another operator claims, so trusting it double-locks the issue. The assignee field is the only authoritative claim gate; re-verify it is empty (JQL `assignee is EMPTY`, or `getJiraIssue` showing a null `assignee`) immediately before locking, because another operator may have claimed between your scan and now.
 3. **Search for an existing lock marker:**
 
 ```
@@ -119,11 +119,11 @@ claude-lock: operator=<accountId> worktree=<path> branch=<branch> at=<ISO-8601 U
 
 This exact shape is the search target — `comment ~ "claude-lock"` finds it, and the line is then parsed field-by-field. `<path>` is the `<worktree-dir>` value bound per the dispatching-subagents skill.
 
-Three pitfalls that have each produced broken locks in practice:
+Three pitfalls that break locks:
 
 - **Put the marker on its own line in a code/plain block** so Jira's renderer does not reflow or linkify it — a marker wrapped into a paragraph or auto-linked is harder to parse, and stale-detection that reads it field-by-field can misattribute it.
 - **Resolve the assignee to an `accountId`, not a name or email.** A comment or assignment carrying a display name or email instead of the `accountId` cannot be matched back to the operator by `assignee = currentUser()` or by marker parsing.
-- **Substitute real values; do not post placeholders.** Agents copying the template verbatim have posted comments containing literal `<absolute-path-to-worktree>`, which breaks marker parsing and tells other operators nothing.
+- **Substitute real values; do not post placeholders.** A literal `<absolute-path-to-worktree>` in the comment breaks marker parsing and tells other operators nothing.
 
 The lock comment is deliberately self-documenting: the expiry policy and exact reclaim mechanics are embedded in the lock itself, so a future agent or human who finds it needs no procedure file to act correctly.
 
@@ -188,7 +188,7 @@ Every exit path has a release. The semantics are deliberately **asymmetric** —
 
 ### PR merged into `<integration-branch>` — release AND explicitly transition to Done
 
-Do not rely on Jira's PR-merge auto-transition. Jira's GitHub/Bitbucket integration *can* auto-move an issue to a done status when a PR merges, but only if the project is configured with smart-commit / development-panel automation and the PR carries the Jira key (`PROJ-123` in branch or title). If that automation is absent — or your agent PRs land on a non-default `<integration-branch>` the automation does not watch — every issue silently stays open after its fix merges: the queue fills with phantom work, other operators re-dispatch already-solved problems, and claim labels stick around. (In practice this produced zombie recon dispatches on merged work, and one session missed the explicit transition nine times before the operator caught it.) The orchestrator must transition explicitly, three operations in order:
+Do not rely on Jira's PR-merge auto-transition. Jira's GitHub/Bitbucket integration *can* auto-move an issue to a done status when a PR merges, but only if the project is configured with smart-commit / development-panel automation and the PR carries the Jira key (`PROJ-123` in branch or title). If that automation is absent — or your agent PRs land on a non-default `<integration-branch>` the automation does not watch — every issue silently stays open after its fix merges: the queue fills with phantom work, other operators re-dispatch already-solved problems, and claim labels stick around. The orchestrator must transition explicitly, three operations in order:
 
 ```
 # 1. release the lock label (assignee RETAINED as completion credit)
@@ -238,20 +238,8 @@ When sub-agent capacity dies mid-flight (org usage limits, mass crashes), all co
 - **Duplicate issues: the later filer yields.** Comment "Duplicate of PROJ-100 — closing in favour of that," link the two, and transition your own to `<jira-done-status>` (resolution: Duplicate). Exception: if the original is low-quality, enrich the original and close yours as the dupe — preserve the better content, not the earlier timestamp.
 - **Queue backups: first noticer calls the hold.** Send a hold message in `<chat-channel>` AND post "Holding new dispatches pending queue clear" as a comment on the most-recent PR in flight. Dual-channel matters: the comment is durable and discoverable by an operator who missed the chat.
 - **The comment is the record; the ping is for speed.** Routine coordination goes as comments on the relevant issue or PR — durable, searchable by other orchestrators (`comment ~ "..."`), survives operator absence. Urgent coordination (e.g. "rolling back X") gets both: the comment for the record, the `<chat-channel>` ping for latency. A ping alone leaves nothing for the other orchestrator's next scan.
-- **Comments alone do not stop dispatches.** Machine pre-claim filters read labels, status, and assignees, not prose. In one observed case four explicit "do not implement" comments failed to stop a PR that broke deploys for two hours. An operator hold must be the `<hold-label>`; if you encounter a hold expressed only in comments, apply the label yourself and re-state the hold.
+- **Comments alone do not stop dispatches.** Machine pre-claim filters read labels, status, and assignees, not prose, so "do not implement" in a comment stops nobody. An operator hold must be the `<hold-label>`; if you encounter a hold expressed only in comments, apply the label yourself and re-state the hold.
 - **Never post `<bot-trigger>` mentions from automation.** The project's AI-mention trigger is human-only; one automated session invoking another creates runaway loops. Ideally the project enforces this with a permission deny rule on operations whose body contains the trigger — if you hit that deny, do not work around it.
-
-## Anti-patterns (each one happened)
-
-- Reclaiming an active lock to "speed things up."
-- Assigning the other operator's account to your locked issue.
-- Manually merging or closing the other operator's PRs.
-- Posting `<bot-trigger>` mentions from automation to coordinate.
-- Force-pushing to the other operator's branch.
-- Stripping a stale label without checking whether the merged-PR transition block is owed.
-- Posting lock comments with unsubstituted `<placeholders>`.
-- Trusting a readiness status or label over an empty-assignee check.
-- Relying on Jira's PR-merge auto-transition instead of transitioning explicitly.
 
 ## Adapting beyond Jira
 
@@ -261,6 +249,6 @@ On Jira via the Atlassian MCP, everything above is verbatim. On another tracker,
 
 This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
 Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.

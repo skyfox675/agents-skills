@@ -26,7 +26,7 @@ Project-agnostic; the adopting project defines these in its own CLAUDE.md. Used 
 
 A **single-lane, interval-driven loop** — one concern, scanned end-to-end every tick (`/loop <interval> start`). Distinct from the N-slot event loop in `orchestrating-slots` and the one-shot `pr-rescuer`. One watcher per lane; lanes do not cross.
 
-This lane is light and read-mostly — cleanup is bounded shell + tracker API. Run it on the workhorse tier and delegate noisy scans (branch lists, worktree audits) to the cheap tier (`caveman:cavecrew-investigator`, or a fixed command parsed), keeping output compressed. It writes no application code, so there is no fix-sub-agent slot count here.
+This lane is light and read-mostly — cleanup is bounded shell + tracker API. Run it on the workhorse tier and filter noisy scans (branch lists, worktree audits) in the command itself. It writes no application code, so it has no slot count.
 
 ## Lane (do not cross)
 
@@ -50,7 +50,7 @@ GitHub auto-closes an issue from `Closes #N` **only when the PR merges into `<de
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This lane runs in a repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for working output. Delegate noisy scans (branch lists, worktree audits) to the cheap tier and parse a fixed command's output rather than reading it whole.
+This lane runs in a repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for working output. Filter a noisy scan's output (branch lists, worktree audits) rather than reading it whole.
 
 Report per tick: `closed N (merged M / abandoned A), issues closed: #x, locks released: #y, branches/worktrees removed: K`.
 

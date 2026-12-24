@@ -29,14 +29,14 @@ A **single-lane, interval-driven loop** (`/loop <interval> start`), like the `pr
 
 **Slots = max concurrent fix sub-agents in flight — NOT a cap on runs watched.** Look at every relevant deploy run each tick; queue extra fixes if more break at once than you have slots. Default **1** for this lane. A `slots=N` token in the start prompt overrides.
 
-**You orchestrate; you do not diagnose-by-editing.** Delegate per `MODEL-DEFAULTS.md`:
+**Find the cause before you edit, and use a sub-agent when it pays** (tiers per `MODEL-DEFAULTS.md`):
 
 - **Read-only log trawl, locate, classify** → the cheap tier (`caveman:cavecrew-investigator` or a cheap-tier sub-agent). Deploy and smoke logs are huge; keep them out of your context.
-- **Code edit, ≤2 files, scope obvious** → `caveman:cavecrew-builder`. It has no Bash, so it cannot run tests or open a PR: investigator locates → builder edits → a Bash-capable step (you, or a workhorse sub-agent) verifies and opens the PR.
-- **Anything bigger** (3+ files, cross-cutting, needs tests run to diagnose) → a workhorse sub-agent, which may delegate further on the same rules. **Never the cheap tier for code.**
+- **Small fix, cause known** → make it yourself in a worktree, run the tests, open the PR.
+- **Separate or sizeable fix** (cross-cutting, needs long test runs to diagnose, or a second red at the same time) → a workhorse sub-agent. Give it the failing run, the cause so far and the worktree, and ask back for the PR number and test result. **Never the cheap tier for code.**
 - **Premium tier** only on explicit operator instruction or an `agent-model:` label — never self-escalated.
 
-**Sub-agent refusal fallback.** A sub-agent can die on a false-positive safety classification when the fix touches security-adjacent code (malware scanning, upload/presign paths, auth). Narrow the brief so it names less of that surface, split the security-adjacent part into its own small dispatch, or do the fix yourself in a worktree — you are the Bash-capable verify-and-PR step anyway.
+**Sub-agent refusal fallback.** A sub-agent can die on a false-positive safety classification when the fix touches security-adjacent code (malware scanning, upload/presign paths, auth). Narrow the brief so it names less of that surface, split the security-adjacent part into its own small dispatch, or do the fix yourself in a worktree.
 
 ## Lane (do not cross)
 

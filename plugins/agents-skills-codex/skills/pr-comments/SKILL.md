@@ -1,6 +1,6 @@
 ---
 name: pr-comments
-description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, dispatches a fix sub-agent or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (deliberately not done at dispatch, to avoid racing the bot). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
+description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, fixes each valid one or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (deliberately not done at dispatch, to avoid racing the bot). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
 ---
 
 # PR Comments Watcher
@@ -26,12 +26,12 @@ Project-agnostic; the adopting project defines these in its own CLAUDE.md (the f
 
 A **single-lane, interval-driven loop** — one concern, scanned end-to-end every tick (`/loop <interval> start`). This differs from the N-slot event loop in `orchestrating-slots` (which fills mixed slots reactively) and from the one-shot `pr-rescuer` (which fixes one named PR). One watcher per lane; lanes do not cross (see below).
 
-**Slots = max fix sub-agents running at once — NOT a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs need fixes than you have slots, queue the rest for the next tick — never skip a PR because slots are full. Pick a small fixed default (≈2 for this lane) and tune to the machine; a `slots=N` token in the start prompt overrides.
+**Slots = max fixes in flight at once — not a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs need fixes than you have slots, queue the rest for the next tick — never skip a PR because slots are full. Pick a small fixed default (≈2 for this lane) and tune to the machine; a `slots=N` token in the start prompt overrides.
 
-**You orchestrate; you do not write fixes yourself.** Delegate per `MODEL-DEFAULTS.md`:
+**Make the fixes yourself, and use a sub-agent when it pays.** Most review fixes are a few lines: apply them on the PR branch in its worktree, run the tests, commit, push. If your session can start sub-agents, hand one over when the work is separate and sizeable, such as fixes on two PRs at once or one that needs a long read of code you won't use again. Name the PR, branch, worktree and thread in the brief, and ask back for the pushed SHA and the test result.
 
-- **Anything that writes or edits code (applying a review fix) → a workhorse sub-agent** (prefer `caveman:cavecrew-builder` for ≤2-file fixes — compressed output, most review nits qualify). Never the cheap tier for code.
-- **Trivial read-only shell → the cheap tier** (a `gh`/`grep`/`ls` one-liner, a path lookup, `caveman:cavecrew-investigator` locating something). Nothing that edits.
+- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `MODEL-DEFAULTS.md`).
+- **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate something). Nothing that edits.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see the `gh-issue-labels` / `jira-issue-fields` skills). Counter-replies you post yourself are normal prose, written by you.
 
 Run the loop on the workhorse tier. Judging a thread (valid fix vs reasoned counter) and the arm/disarm gate are the high-attention steps; the one place to consider operator-gated premium escalation, never on your own.
@@ -50,7 +50,7 @@ You do NOT touch: dispatching new issues (the dispatch lane — see `dispatching
 
 1. List open agent PRs. For each, list unresolved review threads via the GraphQL query in `driving-prs-to-merge` (`gh pr view --json reviewThreads` can return EMPTY even when threads exist — use raw GraphQL). Treat `<bot-reviewer>` threads identically to human threads.
 2. For each unresolved thread:
-   - **Valid** → dispatch a workhorse sub-agent to apply the fix on the PR branch (prefer `caveman:cavecrew-builder` for ≤2-file fixes).
+   - **Valid** → apply the fix on the PR branch.
    - **Wrong / out of scope** → post a reasoned counter-reply (verify before agreeing or refusing — no performative agreement, no reflexive dismissal).
    - **One writer per branch:** if the `pr-checks` lane is also pushing a CI fix to this same branch, do not push concurrently. Re-sync (`git merge origin/<branch>`) before pushing; if HEAD moved under you, merge onto it — never force-push another lane's commits.
 3. **Resolve the thread ONLY after the fix is pushed** (or the counter is posted and stands). Order is strict: push first, confirm pushed (`git log origin/<branch>..HEAD` is empty), then resolve. Never resolve a thread whose fix is still local/uncommitted — that merges pre-fix code under falsely-resolved threads.
@@ -72,7 +72,7 @@ Never post `<ai-mention-trigger>` from any agent — it is a human-only trigger;
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This lane runs in a high-volume, repetitive loop where tokens compound across many ticks and agents. Operate in **caveman mode** (load the `caveman` skill) for all working output. Delegate code edits to sub-agents (or `caveman:cavecrew-investigator`/`-builder` for small scoped changes) so diffs and logs stay out of your context.
+This lane runs in a high-volume, repetitive loop where tokens compound across many ticks and agents. Operate in **caveman mode** (load the `caveman` skill) for all working output. Filter long diffs and logs before you read them, so they stay out of your context.
 
 Report per tick: `PRs N, open threads M, fixes pushed+resolved K, countered J, auto-merge armed: #x, waiting-on-bot: #y`.
 

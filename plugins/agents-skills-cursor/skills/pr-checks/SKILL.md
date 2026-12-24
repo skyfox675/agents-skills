@@ -1,6 +1,6 @@
 ---
 name: pr-checks
-description: Single-lane interval watcher that keeps open agent PRs green and mergeable — the CI + conflict + merge-queue medic lane of a multi-agent fleet. Watches for failing required checks, DIRTY/conflicted branches, AND merge_group (queue) failures that head checks are blind to; dispatches fixes, dequeues + drafts poison-pill PRs that drop a whole ALLGREEN group, and re-arms innocent PRs ejected by a group drop. Loops on an interval ("/loop <interval> start"). Use when running a CI/checks lane, when a PR is green on its own head yet never merges, when one bad PR stalls the entire merge queue, or when telling a real poison pill apart from a flake or an innocent ejection.
+description: Single-lane interval watcher that keeps open agent PRs green and mergeable — the CI + conflict + merge-queue medic lane of a multi-agent fleet. Watches for failing required checks, DIRTY/conflicted branches, AND merge_group (queue) failures that head checks are blind to; fixes them, dequeues + drafts poison-pill PRs that drop a whole ALLGREEN group, and re-arms innocent PRs ejected by a group drop. Loops on an interval ("/loop <interval> start"). Use when running a CI/checks lane, when a PR is green on its own head yet never merges, when one bad PR stalls the entire merge queue, or when telling a real poison pill apart from a flake or an innocent ejection.
 ---
 
 # PR Checks Watcher
@@ -28,12 +28,12 @@ Project-agnostic; the adopting project defines these in its own CLAUDE.md (the f
 
 A **single-lane, interval-driven loop** — one concern, scanned end-to-end every tick (`/loop <interval> start`). Distinct from the N-slot event loop in `orchestrating-slots` and the one-shot `pr-rescuer`. One watcher per lane; lanes do not cross.
 
-**Slots = max fix sub-agents running at once — NOT a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs are red/conflicting than you have slots, queue the rest for next tick — never leave a red PR unwatched. Small fixed default (≈2 for this lane), tuned to the machine; a `slots=N` token in the start prompt overrides.
+**Slots = max fixes in flight at once — not a cap on PRs scanned.** Scan EVERY agent PR each tick; if more PRs are red/conflicting than you have slots, queue the rest for next tick — never leave a red PR unwatched. Small fixed default (≈2 for this lane), tuned to the machine; a `slots=N` token in the start prompt overrides.
 
-**You orchestrate; you do not diagnose-by-editing or write fixes yourself.** Delegate per `MODEL-DEFAULTS.md`:
+**Find the cause before you edit, make the fix yourself, and use a sub-agent when it pays.** Most fixes here are small: a type error, a mock, a conflict. Make them on the PR branch in its worktree, run `<local-gate>`, push. If your session can start sub-agents, hand a fix over when it is separate and sizeable, such as red checks on two PRs at once. Name the PR, branch, worktree and failing job in the brief, and ask back for the cause, the pushed SHA and the gate result.
 
-- **Anything that writes or edits code (a CI/conflict fix on a PR branch) → a workhorse sub-agent** (prefer `caveman:cavecrew-builder` for ≤2-file fixes). Never the cheap tier for code.
-- **Trivial read-only shell → the cheap tier** (`gh`/`grep`/`ls`, a path lookup, `caveman:cavecrew-investigator` locating failing code). The `gh` / `gh api graphql` queue commands below you run yourself — they are cheap and you are the brain reading their output.
+- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `MODEL-DEFAULTS.md`).
+- **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate failing code). The `gh` / `gh api graphql` queue commands below you run yourself — they are cheap and you are the brain reading their output.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see `gh-issue-labels` / `jira-issue-fields`).
 
 Run the loop on the workhorse tier. Merge-queue diagnosis (head-green ≠ queue-green, poison-pill vs flake, ejected vs never-armed, wedge detection) is the highest-attention reasoning in this lane and the one place to consider operator-gated premium escalation — never on your own.
@@ -52,7 +52,7 @@ You do NOT touch: dispatching new issues (the dispatch lane — `dispatching-sub
 2. For each, read **both layers — they are different signals:**
    - **Head checks**: `gh pr view <PR#> --json statusCheckRollup,mergeStateStatus,autoMergeRequest`.
    - **Queue / merge_group state**: see *Merge-queue health* below. Skipping this layer is the blind spot that lets one poison-pill PR stall the whole queue.
-3. **Failing head check** → read the failing JOB's raw log (not the summary), classify transient vs real per `driving-prs-to-merge`. Dispatch a workhorse sub-agent to fix on the PR branch; push; let CI re-run. Never `--admin`, never `--no-verify`, never skip-label past a real failure.
+3. **Failing head check** → read the failing JOB's raw log (not the summary), classify transient vs real per `driving-prs-to-merge`. Fix it on the PR branch; push; let CI re-run. Never `--admin`, never `--no-verify`, never skip-label past a real failure.
 4. **Merge conflict / behind `<integration-branch>` / `UNMERGEABLE` queue entry** → sync by **merge, not rebase** (`git merge origin/<integration-branch>`) when the project's pre-push hook rejects rebased PR branches and these PRs carry `do-not-rebase`; otherwise follow the cheap-first DIRTY ladder in `driving-prs-to-merge`. Re-push through the hook (full `<local-gate>`); never bypass.
    - **One writer per branch:** if the `pr-comments` lane is also pushing a review fix to this branch, don't push concurrently — re-merge `origin/<branch>` before pushing, never force-push its commits.
 5. **Merge-queue failures + ejections** → run *Merge-queue health* **every tick** (not only when a head check is red — this is the layer naive watchers miss).
@@ -94,7 +94,7 @@ For a real merge_group failure:
    ID=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){id}}}' -f o=<owner> -f r=<repo> -F n=<PR#> --jq '.data.repository.pullRequest.id')
    gh api graphql -f query='mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}' -f id="$ID"
    ```
-2. Treat the merge_group failure as a real failing check → dispatch a workhorse fix on its branch. **Merge `origin/<integration-branch>` in first** — the failure is usually a semantic conflict with the current base (typecheck, mock drift) the head run never saw.
+2. Treat the merge_group failure as a real failing check → fix it on its branch. **Merge `origin/<integration-branch>` in first** — the failure is usually a semantic conflict with the current base (typecheck, mock drift) the head run never saw.
 3. If it can't be fixed this tick, convert to **draft** (`gh pr ready <PR#> --undo`). A draft cannot re-enter the queue, so a sibling lane re-arming on green head checks can't re-poison. Mark ready (`gh pr ready <PR#>`) when fixed.
 
 **B. Re-arm innocent ejected PRs.** `CLEAN` + no `mergeQueueEntry` + no `autoMergeRequest` is **not** enough — those three read identically for a PR ejected from the queue AND for a brand-new PR the `pr-comments` lane has not armed yet (review threads still pending). Arming the latter races the comments lane and can merge before review. **Discriminator:** an ejected PR has a **`merge_group` run for its _current_ head SHA** (the run cancelled/failed when its group dropped); a never-armed PR has **no merge_group history at all**. Re-arm only when ALL hold:
@@ -126,9 +126,9 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This lane runs in a high-volume, repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for all working output. Delegate diagnosis + edits to sub-agents (or `caveman:cavecrew-investigator` to locate failing code) so noisy logs stay out of your context.
+This lane runs in a high-volume, repetitive loop. Operate in **caveman mode** (load the `caveman` skill) for all working output. Filter CI logs down to the failing lines before you read them, so the noise stays out of your context.
 
-Report per tick: `PRs N, head-red: #x (fix dispatched), conflict: #y, poison-pill: #z (dequeued+drafted), re-armed ejected: #w, queue: healthy/thrashing`.
+Report per tick: `PRs N, head-red: #x (fix pushed), conflict: #y, poison-pill: #z (dequeued+drafted), re-armed ejected: #w, queue: healthy/thrashing`.
 
 Caveman compresses *prose only* — never machine-precise content: every `gh`/`gh api graphql` command, the queue-state names (`UNMERGEABLE`/`AWAITING_CHECKS`/`cancelled`/`failure`), `file:line` refs, code blocks stay byte-exact. Commit messages and PR-body prose: write normally, through the `humanizer` skill.
 

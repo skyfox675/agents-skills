@@ -46,14 +46,14 @@ Once per session:
 OPERATOR=$(gh api user --jq .login)
 ```
 
-Use `$OPERATOR` everywhere: issue assignee, the `operator=` field in lock comments, PR assignee (sub-agents must self-assign the same login — see the dispatching-subagents skill), and `--assignee @me` scoping. Do not hardcode an operator roster in docs or scripts: rosters drift. One procedure file observed in practice listed a login that disagreed with the rest of its memory by one character — dynamic resolution from the auth context is the only value that cannot rot. A roster in project bindings is informational only.
+Use `$OPERATOR` everywhere: issue assignee, the `operator=` field in lock comments, PR assignee (sub-agents must self-assign the same login — see the dispatching-subagents skill), and `--assignee @me` scoping. Do not hardcode an operator roster in docs or scripts: rosters drift, and only the login resolved from the auth context stays correct. A roster in project bindings is informational only.
 
 ## Before you claim: the pre-claim check
 
 Run this gate immediately before every lock, even if a queue scan minutes ago said the issue was free.
 
 1. **Hold label.** If the issue carries `<hold-label>`, stop. It is operator-held work deliberately reserved for humans. If an agent claimed one in error, stop the agent and revert the claim.
-2. **Assignee must be empty.** Dispatch-readiness labels lie — in one illustrative incident a `ready-to-dispatch` label persisted after another operator claimed, producing four double-locked issues. The assignee field is the only authoritative claim gate; re-verify it is `[]` immediately before locking, because another operator may have claimed between your scan and now.
+2. **Assignee must be empty.** Dispatch-readiness labels lie: `ready-to-dispatch` persists after another operator claims, so trusting it double-locks the issue. The assignee field is the only authoritative claim gate; re-verify it is `[]` immediately before locking, because another operator may have claimed between your scan and now.
 3. **Grep for an existing lock marker:**
 
 ```bash
@@ -104,11 +104,11 @@ The canonical marker line uses the placeholder (with the default binding this re
 
 This exact shape is the grep target. `<path>` is the `<worktree-dir>` value bound per the dispatching-subagents skill.
 
-Three pitfalls that have each produced broken locks in practice:
+Three pitfalls that break locks:
 
 - **Leave the heredoc delimiter unquoted** (`<<EOF`, not `<<'EOF'`) so `$OPERATOR` interpolates — a quoted heredoc posts a lock with a literal `$OPERATOR` and stale-detection cannot attribute it.
 - **Escape backticks** (`` \` ``) inside the heredoc so they pass through as literal markdown instead of being executed as shell command substitution.
-- **Substitute real values; do not post placeholders.** Agents copying the template verbatim have posted comments containing literal `<absolute-path-to-worktree>`, which breaks marker parsing and tells other operators nothing.
+- **Substitute real values; do not post placeholders.** A literal `<absolute-path-to-worktree>` in the comment breaks marker parsing and tells other operators nothing.
 
 The lock comment is deliberately self-documenting: the expiry policy and exact reclaim mechanics are embedded in the lock itself, so a future agent or human who finds it needs no procedure file to act correctly.
 
@@ -171,7 +171,7 @@ Every exit path has a release. The semantics are deliberately **asymmetric** —
 
 ### PR merged into `<integration-branch>` — release AND explicitly close
 
-GitHub's `Closes #N` keyword only auto-closes issues when the PR merges into the repo's **default** branch. If your agent PRs land on a non-default `<integration-branch>`, every issue silently stays open after its fix merges: the queue fills with phantom work, other operators re-dispatch already-solved problems, and claim labels stick around. (In production this produced zombie recon dispatches on merged work, and one session missed the explicit close nine times before the operator caught it.) The orchestrator must close explicitly, three commands in order:
+GitHub's `Closes #N` keyword only auto-closes issues when the PR merges into the repo's **default** branch. If your agent PRs land on a non-default `<integration-branch>`, every issue silently stays open after its fix merges: the queue fills with phantom work, other operators re-dispatch already-solved problems, and claim labels stick around. The orchestrator must close explicitly, three commands in order:
 
 ```bash
 # 1. release the lock label (assignee RETAINED as completion credit)
@@ -217,19 +217,8 @@ When sub-agent capacity dies mid-flight (org usage limits, mass crashes), all co
 - **Duplicate issues: the later filer yields.** Comment "Duplicate of #X — closing in favour of that." and close your own. Exception: if the original is low-quality, enrich the original and close yours as the dupe — preserve the better content, not the earlier timestamp.
 - **Queue backups: first noticer calls the hold.** Send a hold message in `<chat-channel>` AND post "Holding new dispatches pending queue clear" as a comment on the most-recent PR in flight. Dual-channel matters: the comment is durable and discoverable by an operator who missed the chat.
 - **The comment is the record; the ping is for speed.** Routine coordination goes as comments on the relevant issue or PR — durable, greppable by other orchestrators, survives operator absence. Urgent coordination (e.g. "rolling back X") gets both: the comment for the record, the `<chat-channel>` ping for latency. A ping alone leaves nothing for the other orchestrator's next scan.
-- **Comments alone do not stop dispatches.** Machine pre-claim filters read labels and assignees, not prose. In one illustrative incident, four explicit "do not implement" comments failed to stop a PR that broke deploys for two hours. An operator hold must be the `<hold-label>`; if you encounter a hold expressed only in comments, apply the label yourself and re-state the hold.
+- **Comments alone do not stop dispatches.** Machine pre-claim filters read labels and assignees, not prose, so "do not implement" in a comment stops nobody. An operator hold must be the `<hold-label>`; if you encounter a hold expressed only in comments, apply the label yourself and re-state the hold.
 - **Never post `<bot-trigger>` mentions from automation.** The project's AI-mention trigger is human-only; one automated session invoking another creates runaway loops. Ideally the project enforces this with a permission deny rule on `gh` commands containing the trigger — if you hit that deny, do not work around it.
-
-## Anti-patterns (each one happened)
-
-- Reclaiming an active lock to "speed things up."
-- Assigning the other operator's login to your locked issue.
-- Manually merging or closing the other operator's PRs.
-- Posting `<bot-trigger>` mentions from automation to coordinate.
-- Force-pushing to the other operator's branch.
-- Stripping a stale label without checking whether the merged-PR close block is owed.
-- Posting lock comments with unsubstituted `<placeholders>`.
-- Trusting a readiness label over an empty-assignee check.
 
 ## Adapting beyond GitHub
 
@@ -239,6 +228,6 @@ On GitHub, everything above is verbatim `gh`. On another tracker, map the three 
 
 This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
 Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.

@@ -49,14 +49,14 @@ gh api -X POST repos/<owner>/<repo>/issues/<PR#>/assignees -f "assignees[]=<logi
 gh api -X POST repos/<owner>/<repo>/issues/<PR#>/labels -f "labels[]=<label>"
 ```
 
-Never use `gh pr edit` for repairs — it can exit 0, print a GraphQL deprecation warning, and persist *nothing* (observed losing a title fix and assignee, leaving a required title check red).
+Never use `gh pr edit` for repairs — it can exit 0, print a GraphQL deprecation warning, and persist *nothing*, which can leave a required title check red.
 
 Why each step:
 
 - **Self-assignment at creation** is the scoping mechanism when multiple operators/agents run concurrently: `gh pr list --assignee @me` is how each operator filters their in-flight work. Author is automatic; assignee is what the filter reads. (See the issue-locking skill (**gh-issue-locking** / **jira-issue-locking**) for the full multi-operator protocol.)
 - **Scenario IDs in the body**: if the issue cites spec scenarios (such as `FEAT-LOAN-001.R1.S1`), list each one with the test that proves it, so a reviewer can check the PR against the spec.
 - **Auto-merge at open** means the PR merges the moment gates clear, with no babysitting.
-- **Merge-queue caveat (battle-tested):** when a merge queue manages `<integration-branch>`, `gh pr merge --auto --squash` is *rejected by the queue and the auto-merge enrollment silently drops* — no error appears on the PR; it just never merges. Pass `--auto` with no strategy flag. This was the root cause of auto-merge "mysteriously dropping" across many PRs in practice.
+- **Merge-queue caveat:** when a merge queue manages `<integration-branch>`, `gh pr merge --auto --squash` is *rejected by the queue and the auto-merge enrollment silently drops* — no error appears on the PR; it just never merges. Pass `--auto` with no strategy flag. This is the usual cause of auto-merge "mysteriously dropping".
 - **Re-issue rule:** if auto-merge enrollment is rejected at open (e.g. a review requirement not yet satisfiable), it does NOT queue itself for later. Note it in the PR body and explicitly re-run `gh pr merge <PR#> --auto` once the blocker clears, or the green PR sits unmerged indefinitely. The command is idempotent — "already queued to merge" is confirmation, not an error.
 - Never `--admin` past checks or required reviews — the sanctioned alternatives are `<breaking-change-labels>` or an honest stop-and-report (see "Meta-gates").
 
@@ -76,7 +76,7 @@ gh pr list --repo <owner>/<repo> --assignee @me --state open \
 
 Run `<local-gate>` before pushing — via git hooks or manually mid-development. If a hook blocks the push, fix the issue and push again; never bypass with `--no-verify`. Bypassing converts a 30-second local catch into lint/type errors landing in CI 10 minutes after the push — the prohibition exists exactly to prevent that loop. Scope the gate to changed packages and their dependents so it stays fast.
 
-One reliability caveat learned the hard way: with heavy pre-push hooks, `git push` exit 0 is not proof the push landed (hook rejection can surface as exit 0 in background tasks). Verify `git ls-remote origin <branch>` matches local HEAD before claiming "pushed".
+With heavy pre-push hooks, `git push` exit 0 is not proof the push landed (hook rejection can surface as exit 0 in background tasks). Verify `git ls-remote origin <branch>` matches local HEAD before claiming "pushed".
 
 ## Reading PR state: the mergeStateStatus table
 
@@ -104,7 +104,7 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){
 
 ### 1. Read the failing job's actual log
 
-`gh run view --log-failed` (and check-summary UIs) usually show only the aggregate/gate job that failed *because* an upstream job failed — you diagnose the cascade, not the cause. In one production repo this made a checkout transient look like a coverage failure and burned a full rescue dispatch. Fetch the specific failed job's raw log:
+`gh run view --log-failed` (and check-summary UIs) usually show only the aggregate/gate job that failed *because* an upstream job failed — you diagnose the cascade, not the cause. A checkout transient can look like a coverage failure this way. Fetch the specific failed job's raw log:
 
 ```bash
 gh run list --branch <branch> --limit 3 --json databaseId,workflowName,conclusion
@@ -121,7 +121,7 @@ Rebasing or "fixing" a flake wastes rebase debt and can introduce conflicts that
 
 1. **Does the same test pass on sibling PRs / `<integration-branch>` right now?** If yes, lean transient.
 2. **Is the job on `<flake-ledger>`?** Mechanical classification rule: a job is flaky iff the *same head SHA* produced both a failure and a success conclusion. On the list → retry, don't rebase.
-3. **Rerun the failed job once.** Only investigate code after a second identical failure on the same SHA. One rerun has rescued queue-gating PRs outright.
+3. **Rerun the failed job once.** Only investigate code after a second identical failure on the same SHA.
 4. **Known infra transients** (e.g. checkout exit-128 "Bad credentials", registry WAF pull blocks misreported as "pull access denied" — not a rate limit, no 429) always clear on rerun; never dispatch a rescue for them. Note: `gh run rerun --failed` is rejected on superseded or in-progress runs with a misleading "workflow file may be broken" error — use a full rerun.
 5. **Stale-failure shadow:** a displayed failure can be from a cancelled/superseded run. If a recent SUCCESS run exists for the same SHA, the failure is stale — nothing to fix.
 
@@ -144,7 +144,7 @@ Maintain a catalog at `<failure-catalog>` mapping check-name → likely cause �
 
 ## Review threads: bot review = human review
 
-Treat `<bot-reviewer>` comments identically to human review comments. For each: (1) read it — if a suggestion looks technically wrong, *verify before agreeing or refusing* (no performative agreement, no reflexive dismissal); (2) apply the change OR reply with a reasoned counter; (3) mark the thread resolved. When the ruleset enables `required_review_thread_resolution`, **auto-merge will not fire while any thread is unresolved** — the recurring symptom is a fully green PR stuck BLOCKED with zero queue runs, which looks exactly like a broken merge queue and has caused repeated misdiagnoses in practice. Check threads FIRST.
+Treat `<bot-reviewer>` comments identically to human review comments. For each: (1) read it — if a suggestion looks technically wrong, *verify before agreeing or refusing* (no performative agreement, no reflexive dismissal); (2) apply the change OR reply with a reasoned counter; (3) mark the thread resolved. When the ruleset enables `required_review_thread_resolution`, **auto-merge will not fire while any thread is unresolved** — the recurring symptom is a fully green PR stuck BLOCKED with zero queue runs, which looks exactly like a broken merge queue. Check threads first.
 
 ```bash
 gh api repos/<owner>/<repo>/pulls/<PR#>/comments     # all line comments (bot + human)
@@ -162,17 +162,17 @@ gh api graphql -f query='mutation($t:ID!){
   resolveReviewThread(input:{threadId:$t}){ thread{ isResolved } } }' -f t=<thread-node-id>
 ```
 
-Three traps with real incident history:
+Three traps:
 
-- **The async-orphan trap.** Async bots post threads minutes after PR-open; implementer agents exit before the threads exist, so the orchestrator must sweep open PRs and apply-or-counter-then-resolve on their behalf (see the orchestrating-slots skill for cadence). Worse: a fast PR can auto-merge *before* the threads post — threads land on the CLOSED PR, and a fix pushed to the merged branch is **orphaned, never reaching `<integration-branch>`** (observed: a real bug stayed live while its threads showed "resolved"). Before dispatching any thread-fix work, check `gh pr view <PR#> --json state`; re-land orphaned fixes via a fresh branch off `<integration-branch>` + cherry-pick.
-- **Threads are a subset of findings.** Some bots put their full priority list and security review only in the PR body summary, which doesn't gate merge — real P1s (including an authz bypass, in one incident) can auto-merge unaddressed if you triage only threads. Read the body summary too.
+- **The async-orphan trap.** Async bots post threads minutes after PR-open; implementer agents exit before the threads exist, so the orchestrator must sweep open PRs and apply-or-counter-then-resolve on their behalf (see the orchestrating-slots skill for cadence). Worse: a fast PR can auto-merge *before* the threads post — threads land on the CLOSED PR, and a fix pushed to the merged branch is **orphaned, never reaching `<integration-branch>`** (the bug stays live while its threads show "resolved"). Before dispatching any thread-fix work, check `gh pr view <PR#> --json state`; re-land orphaned fixes via a fresh branch off `<integration-branch>` + cherry-pick.
+- **Threads are a subset of findings.** Some bots put their full priority list and security review only in the PR body summary, which doesn't gate merge — a real P1 can auto-merge unaddressed if you triage only threads. Read the body summary too.
 - **Resolved threads, unpushed fix.** An agent can resolve its threads (PR goes green and auto-enqueues) while the actual fix sits committed-but-unpushed — the queue merges pre-fix code under falsely-resolved threads. Verify `git -C <worktree> log origin/<branch>..HEAD` is empty before trusting resolutions.
 
 Never post `<ai-mention-trigger>` from any agent — it is a human-only trigger; one AI session invoking another creates unsupervised loops. Enforce mechanically with a permission deny rule matching the mention string in any CLI invocation.
 
 ## Meta-gates: titles, breaking changes, honest failure
 
-- **Title-format checks** can gate merge, and with a merge queue **one bad title boots the entire merge group containing it** (innocent green PRs get ejected alongside). Example (observed in practice): subjects beginning with 2+ consecutive capitals were rejected, booting three PRs at once. Fix via API title edit (`gh api -X PATCH repos/<owner>/<repo>/pulls/<PR#> -f title=...`); the check re-runs on edit.
+- **Title-format checks** can gate merge, and with a merge queue **one bad title boots the entire merge group containing it** (innocent green PRs get ejected alongside). For example, a check may reject subjects that begin with two or more capitals. Fix via API title edit (`gh api -X PATCH repos/<owner>/<repo>/pulls/<PR#> -f title=...`); the check re-runs on edit.
 - **Breaking-change gates** (API schema diffs, unsafe migrations) get the sanctioned hatch — `<breaking-change-labels>` or an annotated in-file comment with reason — never an admin merge. The hatch leaves an audit trail; the bypass leaves nothing, and without a sanctioned hatch agents under pressure invent unsanctioned ones.
 - **Honest-failure escalation:** when you genuinely cannot fix a gate (missing secret, no infra access, ambiguous intent), say so explicitly and stop. Every paper-over (`--no-verify`, skip-checks, deleting tests) converts a visible, attributable failure into invisible debt discovered later without context.
 
@@ -212,7 +212,7 @@ When multiple PRs are stuck, work the **oldest first** — older PRs accumulate 
 
 Exactly two skip-ahead exceptions: (a) a newer PR *unblocks* the older one (lint-rule or CI-infra fix the older is downstream of) — merge the unblocker first; (b) the older PR has a stop-and-report awaiting operator decision.
 
-**What NOT to rescue** (each rule prevents an observed waste mode): auto-merge engaged and CI merely running — auto-merge handles the wait, a "babysit" agent burns tokens in no-op polling; a single flake on a non-required check — retry catches it; an older PR about to be unblocked by a newer PR currently merging — let it land.
+**What NOT to rescue** (each one spends an agent slot for nothing): auto-merge engaged and CI merely running — auto-merge handles the wait, a "babysit" agent burns tokens in no-op polling; a single flake on a non-required check — retry catches it; an older PR about to be unblocked by a newer PR currently merging — let it land.
 
 ## Stacked PRs
 
@@ -266,6 +266,6 @@ If `<integration-branch>` is not the repo's default branch, GitHub will **not** 
 
 This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
 
-Caveman compresses *prose only*. It must NEVER alter machine-precise content, which stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
+Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
 Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.

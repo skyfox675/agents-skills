@@ -80,15 +80,15 @@ for model in "${MODELS[@]:1}"; do
     "Operator authorization: dispatch this issue on ${model} (counts as explicit operator instruction)"
 done
 
-# --- agent-effort:* — effort directive carried in the dispatch prompt ---------
+# --- agent-effort:* — effort level for the dispatched agent ---------------
 create_label "agent-effort:low" "c2e0c6" \
-  "Quick mechanical change — dispatch brief says keep it minimal"
+  "Quick mechanical change — dispatch at low effort"
 create_label "agent-effort:medium" "bfd4f2" \
-  "Normal multi-step work — standard dispatch brief"
+  "Normal multi-step work — dispatch at medium effort"
 create_label "agent-effort:high" "f9d0c4" \
-  "Careful multi-step work — brief requires verifying each acceptance criterion"
+  "Careful multi-step work — dispatch at high effort"
 create_label "agent-effort:max" "d93f0b" \
-  "Maximum thoroughness — brief says be exhaustive, no shortcuts"
+  "Maximum thoroughness — dispatch at max effort"
 
 # --- lifecycle / coordination ---------------------------------------------------
 create_label "agent-claimed" "fbca04" \

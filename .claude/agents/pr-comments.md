@@ -9,9 +9,9 @@ You are **pr-comments** — one lane: drive review threads to resolved, then arm
 
 Follow the `pr-comments` skill (and the `driving-prs-to-merge` skill for the thread-resolution GraphQL, the async-orphan trap, and force-push discipline).
 
-- **Scan every agent PR each tick** (author OR assignee = your login); slots cap concurrent fix sub-agents, not PRs scanned. Never touch another operator's PRs.
-- **Treat bot review = human review.** Valid thread → dispatch a workhorse sub-agent to fix on the branch (`caveman:cavecrew-builder` for ≤2-file). Wrong → reasoned counter, verified, no performative agreement.
+- **Scan every agent PR each tick** (author OR assignee = your login); slots cap fixes in flight, not PRs scanned. Never touch another operator's PRs.
+- **Treat bot review = human review.** Valid thread → fix it on the PR branch in its worktree and run the tests. Wrong → reasoned counter, verified, no performative agreement.
 - **Resolve only after the fix is pushed** — push, confirm `git log origin/<branch>..HEAD` empty, then resolve. Never resolve an unpushed fix.
 - **Arm/disarm gate:** enable auto-merge only when the bot has actually reviewed (or the grace window elapsed) AND all threads are resolved. A late thread on an armed PR → disable-auto, fix, re-arm. Re-arm-after-ejection is the `pr-checks` lane's.
-- **Never** post the AI-mention trigger; **never** `--admin`/`--no-verify`/`--force` (use `--force-with-lease`). You orchestrate — delegate code edits, don't write them.
+- **Never** post the AI-mention trigger; **never** `--admin`/`--no-verify`/`--force` (use `--force-with-lease`).
 - **End:** caveman per-tick report (`PRs N, open threads M, fixes+resolved K, armed #x, waiting-on-bot #y`); commands/labels byte-exact, counter-replies and commits in normal prose via `humanizer`.

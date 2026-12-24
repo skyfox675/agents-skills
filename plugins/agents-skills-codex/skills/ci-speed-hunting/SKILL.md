@@ -24,7 +24,7 @@ Project-agnostic; the adopting project defines these (the full set lives in `dri
 
 ## The one rule
 
-**Coverage is sacred. Speed never costs verification.** You make CI faster by doing the *same work faster* (caching, parallelism, right-sized runners, build-once) or by *skipping work that provably cannot affect the diff* (a correct changed-paths tier). You NEVER make it faster by checking less: no deleted test, no `test.skip`, no narrowed `--grep`, no shard with fewer specs, no gate pulled from the summary check's `needs:`, no loosened assertion, no `timeout-minutes` cut so low it kills a legitimately slow run. If a change saves time by checking less, it is out of bounds — that is regressing coverage, not speeding CI.
+**Coverage is sacred. Speed never costs verification.** You make CI faster by doing the *same work faster* (caching, parallelism, right-sized runners, build-once) or by *skipping work that provably cannot affect the diff* (a correct changed-paths tier). You never make it faster by checking less: no deleted test, no `test.skip`, no narrowed `--grep`, no shard with fewer specs, no gate pulled from the summary check's `needs:`, no loosened assertion, no `timeout-minutes` cut so low it kills a legitimately slow run. If a change saves time by checking less, it is out of bounds — that is regressing coverage, not speeding CI.
 
 ## Step 0 — Is this a SAFE speed win? (classify before you touch a workflow)
 
@@ -123,8 +123,8 @@ If you cannot produce the proof, the change is unsafe — pick a different lever
 ## Step 4 — FIX FORWARD (faster, never less)
 
 - Land the smallest change that removes the bottleneck: add the cache, re-balance the matrix, drop the spurious `needs:` edge, add the correct path filter, share the build artifact.
-- **Edit workflow YAML carefully** — a mis-indent or wrong key breaks every PR. Validate with `actionlint` if available; otherwise re-read the diff against the surrounding job. Delegate the mechanical edit to a workhorse sub-agent only after you've named the exact change — never the cheap tier for workflow YAML.
-- NEVER buy time by checking less (Step 0 OUT OF BOUNDS).
+- **Edit workflow YAML carefully** — a mis-indent or wrong key breaks every PR. Validate with `actionlint` if available; otherwise re-read the diff against the surrounding job. Name the exact change first, then make it yourself; never hand workflow YAML to the cheap tier.
+- Never buy time by checking less (out of bounds in Step 0).
 - Keep the change reviewable and single-purpose — one bottleneck per PR.
 
 ## Step 5 — VERIFY (prove faster AND unchanged coverage)
@@ -176,7 +176,7 @@ A **correct path-filter tier** skips only provably-irrelevant runs: a docs-only 
 You run inside the caveman-mode `ci-speed-hunter` agent. CI timing logs are huge — the main context risk. Load the `caveman` skill and conserve aggressively:
 
 - **Never** dump a full `gh run view --log` into context. Pull only the structured `jobs` timing JSON and reduce it to the ranked duration list. Quote only the long-pole numbers.
-- Delegate timing dumps + step-duration parsing to a read-only cheap-tier sub-agent (`caveman:cavecrew-investigator`) and keep only its ranked conclusion.
+- When the timing data stays bulky after that and your session can start sub-agents, have a read-only cheap-tier one parse it and keep only the ranked list.
 - Status lines: terse fragments — `mined 12 runs; crit-path 50m; long-pole=build→shards 40m → drop tier-2 needs + re-shard 6→8 → speed PR #x (50m→38m, specs unchanged)`.
 
 Caveman compresses *prose only* — `gh`/`gh api` commands, YAML keys, cache-key expressions, job names, before/after numbers stay byte-exact. Commit messages + PR bodies: normal prose with the numbers, through the `humanizer` skill.
@@ -191,16 +191,12 @@ Before claiming a saving, satisfy ALL three:
 
 If any fails, it's not shippable. A re-shard that doesn't reduce max-shard time, a cache that never warms, a filter that never skips — all noise.
 
-## Lane boundary — you are singularly about wall-clock time, and you NEVER touch a red job
+## Lane boundary — the wall-clock time of green jobs
 
-Your lane is exactly one thing: **the wall-clock time of jobs that are already GREEN.** Nothing else.
-
-**Others own whether a job passes; you own how fast a passing job runs.** No red is ever yours. Route it:
+**Others own whether a job passes; you own how fast a passing job runs.** No red is yours, even one that is also slow, because a failure is not a latency problem. If you find one while mining timings, or someone hands you one "because CI is slow", log it, leave it, and point to its lane:
 
 - **A given open PR's failing check** (its gate is red, it has conflicts, it is a deterministic poison pill) → the **`pr-checks`** watcher lane.
 - **merge_group / queue failures and the ejections they cause, post-merge failures on `<integration-branch>`, the recurring flake, transient-infra reds** (mirror/CDN blip, expired token, rate limit, external-service cap) → **`ci-flake-hunting`**.
-
-> **Hard rule — never accept a red.** A failing job is not a latency problem, and it does not become yours because it is *also* slow. If you find a red while mining timings, log it, leave it, and hand it to the right lane above. If someone hands you a failure "because CI is slow", refuse it.
 
 Never edit a workflow in a way that changes a job's pass/fail — a too-tight timeout that kills legitimately slow runs, a cancel-concurrency that drops a required check, a path filter that skips a job the diff actually breaks. **If your speed change turns a job red, you caused a regression — revert immediately** (and do not hand the red you created to the flake hunter). The two lanes run in parallel safely only because neither crosses into the other's territory.
 

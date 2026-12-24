@@ -15,7 +15,7 @@
   "query": "Add the agent-effort-high label to this ticket so the agent works carefully",
   "should_trigger": true,
   "expected": "jira-issue-fields",
-  "note": "agent-effort-* label semantics (prose transport into the prompt) live here."
+  "note": "agent-effort-* label semantics (how the level reaches the dispatched agent) live here."
  },
  {
   "query": "Put a hold on this Jira issue so no orchestrator dispatches it \u2014 humans only",
