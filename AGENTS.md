@@ -49,9 +49,9 @@ Author content once (canonically under `.claude/`) and expose it to the other to
 
 Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md):
 
-- **Cheap / mechanical** (log scans, repo-wide searches, long listings, parsing a large command output) — Haiku 4.5 or each platform's cheapest native model (Copilot Raptor Mini, Cursor free Auto), **offloaded to a cheap-tier subagent** returning a distilled caveman answer. Run one-line commands with short output (`ls`, `git status`) directly.
-- **Workhorse (default)** — orchestration loop, verification, dev work, filing/grooming/recon: Sonnet 4.6.
-- **Premium (operator-gated)** — hard cross-cutting reasoning only, never self-escalated: Opus 4.8.
+- **Cheap / mechanical** (log scans, repo-wide searches, long listings, parsing a large command output) — Haiku 5.5 or each platform's cheapest native model (Copilot MAI Code 2 Flash, Cursor Composer 2.5), **offloaded to a cheap-tier subagent** returning a distilled caveman answer. Run one-line commands with short output (`ls`, `git status`) directly.
+- **Workhorse (default)** — orchestration loop, verification, dev work, filing/grooming/recon: Sonnet 5.6.
+- **Premium (operator-gated)** — hard cross-cutting reasoning only, never self-escalated: Opus 5.6.
 
 Substitutes are acceptable only if they match context window (≈200K+, or 1M-class where needed) and reasoning tier — except the mechanical tier, which uses each platform's cheapest native model. State the substitution and why in the artifact.
 

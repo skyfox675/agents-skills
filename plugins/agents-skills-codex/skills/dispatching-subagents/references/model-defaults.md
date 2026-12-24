@@ -19,11 +19,13 @@ Default the loop **and** verification to **workhorse**; escalate to premium only
 
 | Tier | Claude Code | GitHub Copilot | Cursor | Codex / ChatGPT |
 |---|---|---|---|---|
-| premium *(gated)* | Opus 4.8 · Fable 5 | Claude Opus 4.8 / GPT-5.5 | Premium mode (Opus 4.8) | `gpt-6-astra` |
-| workhorse *(default)* | Sonnet 4.6 | Claude Sonnet 4.6 | Sonnet 4.6 / Composer 2.5 | `gpt-6.1-sol` |
-| cheap / mechanical | Haiku 4.5 | Raptor Mini / GPT-5.4-mini / Haiku 4.5 | Auto *(free)* / Gemini 3.5 Flash / Grok Build 0.1 | `gpt-6-luna` |
+| premium *(gated)* | Opus 5.6 · Fable 5.2 | Claude Opus 5.6 / GPT-6.3 Astra | Claude Opus 5.6 | `gpt-6.3-astra` |
+| workhorse *(default)* | Sonnet 5.6 | Claude Sonnet 5.6 | Claude Sonnet 5.6 | `gpt-6.2-sol` |
+| cheap / mechanical | Haiku 5.5 | MAI Code 2 Flash / Claude Haiku 5.5 | Composer 2.5 / Claude Haiku 5.5 | `gpt-6-luna` |
 
-Reasoning tiers are **Anthropic-first** for consistent behaviour across tools. Codex serves only OpenAI models, so it substitutes the OpenAI model of matching tier (`gpt-6.1-sol` carries a 500K context in Codex, above the ≈200K floor); the **mechanical tier uses each platform's cheapest native model** — Copilot's Raptor Mini, Cursor's free Auto — for maximum savings. There is deliberately **no cheap-tier label**: the cheap model is a tool-task choice the orchestrator makes for mechanical sub-steps, never a knob to force code-writing onto a model that ships subtle bugs (see `gh-issue-labels` / `jira-issue-fields`).
+Checked against each platform's model page in December 2026. In Claude Code the agents name the tier (`sonnet`, `haiku`), not a version, so they move to the next release on their own. Through a cloud provider (Amazon Bedrock, Google Cloud, Microsoft Foundry, Claude Platform on AWS), `haiku` still means Haiku 4.5.
+
+Reasoning tiers are **Anthropic-first** for consistent behaviour across tools. Codex serves only OpenAI models, so it substitutes the OpenAI model of matching tier (`gpt-6.2-sol` carries a 500K context in Codex, above the ≈200K floor); the **mechanical tier uses each platform's cheapest native model** — Copilot's MAI Code 2 Flash, Cursor's Composer 2.5, which its paid plans include — for maximum savings. There is deliberately **no cheap-tier label**: the cheap model is a tool-task choice the orchestrator makes for mechanical sub-steps, never a knob to force code-writing onto a model that ships subtle bugs (see `gh-issue-labels` / `jira-issue-fields`).
 
 ## Agent → effort
 
@@ -39,11 +41,11 @@ Claude Code reads `effort` from the agent file. `make sync-agents` writes it to 
 
 ## Offload bulky mechanical work to a cheap-tier subagent
 
-The orchestrator's context is the expensive one, but every subagent starts by loading a context of its own. Offload when the raw output is bulky and the answer is short: log triage, repo-wide searches, long listings, parsing a large command output. **Dispatch that to a cheap-tier subagent that returns only the distilled answer** (caveman-compressed). Run one-line commands with short output, such as `ls` or `git status`, directly. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to the cheap tier per the `dispatching-subagents` skill. Reserve the workhorse/premium model for judgement, not plumbing.
+The orchestrator's context is the expensive one, but every subagent starts by loading a context of its own. Offload when the raw output is bulky and the answer is short: log triage, repo-wide searches, long listings, parsing a large command output. **Dispatch that to a cheap-tier subagent that returns only the distilled answer** (caveman-compressed). Run one-line commands with short output, such as `ls` or `git status`, directly. This repo's `scout` agent (read-only locator, terse output) is made for this; the caveman plugin's `caveman:cavecrew-investigator` does the same job. For anything else, dispatch a sub-agent pinned to the cheap tier per the `dispatching-subagents` skill. Reserve the workhorse/premium model for judgement, not plumbing.
 
 ## Pinning a model per tool
 
 - **Claude Code** — `model:` on the Agent/Task dispatch (subagents), the `agent-model:*` issue label, or the `model:` command token. Default = workhorse; omit to inherit it.
 - **GitHub Copilot** — `model:` in a prompt file's frontmatter. Set it only where a fixed model genuinely helps; otherwise leave it out and let the user's model picker (or the cheap tier for mechanical prompts) choose.
 - **Codex** — `model` in a `.codex/agents/<name>.toml` agent file. `make sync-agents` pins only the cheap tier (`gpt-6-luna`); every other agent inherits the session model. `[agents] default_subagent_model` in `config.toml` sets a default for all spawned agents.
-- **Cursor** — no per-command model field; the user's model selector (or **Auto**) governs. State the intended tier in the command body so the user can match it.
+- **Cursor** — an agent file's `model` takes a model ID or `inherit`. `make sync-agents` pins only `scout`, to `composer-2.5`; every other agent inherits the session model. Commands have no model field: state the intended tier in the command body so the user can match it.

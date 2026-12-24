@@ -172,6 +172,8 @@ Why the reset ban: a confused agent that runs `git reset --hard` to "clean up" u
    the pr-comments lane arms the PR once the review is in.
 7. Drive the PR to green per the driving-prs-to-merge skill: respond to
    every review thread including <bot-reviewer>'s, fix CI, stay rebased.
+   (Dispatcher: leave this step out when the pr-checks and pr-comments
+   lanes run on this repo. The agent then stops at the open PR.)
 ```
 
 The assignee is what `--assignee @me` filters on when multiple operators run concurrently — author is automatic, assignee is the ownership signal. Auto-merge at open means the PR merges the moment gates clear with no babysitting; verify which invocation the project's branch protection accepts, because a merge queue can reject a strategy flag and silently drop enrollment (a project's two docs can disagree for exactly this reason).

@@ -5,7 +5,7 @@ can't drift.
 
 Canonical source : .claude/agents/<name>.md     (frontmatter: name, description, tools, model, effort)
 Generated mirrors:
-  .cursor/agents/<name>.md            Cursor   — name, description, model (fast|inherit), readonly
+  .cursor/agents/<name>.md            Cursor   — name, description, model (a model id|inherit), readonly
   .github/agents/<name>.agent.md      Copilot  — name, description, model (a model id)
   .kiro/agents/<name>.md              Kiro     — description, tools (category allowlist)
   .opencode/agents/<name>.md          OpenCode — description, mode: subagent, model?, permission
@@ -14,8 +14,11 @@ Generated mirrors:
 Frontmatter is transformed per platform; the body is copied verbatim (it points at
 the skills, which are platform-neutral). Tools that imply writing (Edit/Write) map to
 Cursor readonly:false, a Kiro `write` category, and an OpenCode writer (no edit-deny);
-otherwise read-only. The cheap tier (model: haiku) maps to Cursor 'fast', Copilot
-'Claude Haiku 4.5', and OpenCode 'anthropic/claude-haiku-4-5'; the workhorse tier
+otherwise read-only. Cursor's readonly also blocks shell commands that change anything,
+so the agents in SHELL_WRITERS, which edit no files but do change git or the tracker,
+are not marked readonly there. The cheap tier (model: haiku) maps to Cursor
+'composer-2.5' (its own cheapest model, included in the paid plans), Copilot
+'Claude Haiku 5.5', and OpenCode 'anthropic/claude-haiku-5-5'; the workhorse tier
 inherits each platform's default (see dispatching-subagents/references/model-defaults.md). Kiro inherits its configured
 model (its model-id strings are environment-specific, so we don't pin one). Codex pins
 the cheap tier to 'gpt-6-luna' and lets the workhorse inherit the session model.
@@ -42,6 +45,7 @@ COPILOT = os.path.join(ROOT, ".github", "agents")
 KIRO = os.path.join(ROOT, ".kiro", "agents")
 OPENCODE = os.path.join(ROOT, ".opencode", "agents")
 CODEX = os.path.join(ROOT, ".codex", "agents")
+SHELL_WRITERS = {"branch-ff", "pr-cleanup"}  # no Edit/Write, but their job is to change state through Bash
 
 
 def parse(path):
@@ -77,14 +81,16 @@ def has_mcp(fm):
 
 
 def render_cursor(fm, body):
-    model = "fast" if val(fm, "model") == "haiku" else "inherit"
+    # The empty brackets pick the standard variant; without them Cursor may run the fast one.
+    model = "composer-2.5[]" if val(fm, "model") == "haiku" else "inherit"
+    changes = writes(fm) or val(fm, "name") in SHELL_WRITERS
     head = [raw_line(fm, "name"), raw_line(fm, "description"),
-            f"model: {model}", f"readonly: {'false' if writes(fm) else 'true'}"]
+            f"model: {model}", f"readonly: {'false' if changes else 'true'}"]
     return "---\n" + "\n".join(head) + "\n---\n\n" + body
 
 
 def render_copilot(fm, body):
-    model = "Claude Haiku 4.5" if val(fm, "model") == "haiku" else "Claude Sonnet 4.6"
+    model = "Claude Haiku 5.5" if val(fm, "model") == "haiku" else "Claude Sonnet 5.6"
     head = [raw_line(fm, "name"), raw_line(fm, "description"), f"model: {model}"]
     return "---\n" + "\n".join(head) + "\n---\n\n" + body
 
@@ -111,7 +117,7 @@ def render_opencode(fm, body):
     # allow. The cheap tier pins the Haiku model; the workhorse inherits the global.
     head = [raw_line(fm, "description"), "mode: subagent"]
     if val(fm, "model") == "haiku":
-        head.append("model: anthropic/claude-haiku-4-5")
+        head.append("model: anthropic/claude-haiku-5-5")
     if not writes(fm):
         head.append("permission:")
         head.append("  edit: deny")

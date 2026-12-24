@@ -31,7 +31,7 @@ A **single-lane, interval-driven loop** (`/loop <interval> start`), like the `pr
 
 **Find the cause before you edit, and use a sub-agent when it pays** (tiers per `references/model-defaults.md` in the `dispatching-subagents` skill):
 
-- **Read-only log trawl, locate, classify** → the cheap tier (`caveman:cavecrew-investigator` or a cheap-tier sub-agent). Deploy and smoke logs are huge; keep them out of your context.
+- **Read-only log trawl, locate, classify** → the cheap tier (the `scout` agent, or any cheap-tier sub-agent). Deploy and smoke logs are huge; keep them out of your context.
 - **Small fix, cause known** → make it yourself in a worktree, run the tests, open the PR.
 - **Separate or sizeable fix** (cross-cutting, needs long test runs to diagnose, or a second red at the same time) → a workhorse sub-agent. Give it the failing run, the cause so far and the worktree, and ask back for the PR number and test result. **Never the cheap tier for code.**
 - **Premium tier** only on explicit operator instruction or an `agent-model:` label — never self-escalated.

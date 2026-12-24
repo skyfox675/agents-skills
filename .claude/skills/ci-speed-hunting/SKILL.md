@@ -60,20 +60,18 @@ Don't guess where CI is slow. Pull per-job and per-step durations, reconstruct t
 gh run list --repo $REPO --workflow <ci-workflow> --status success --limit 20 \
   --json databaseId,headSha,createdAt,updatedAt \
   -q '.[] | "\(.databaseId)\t\(.headSha[0:9])\t\(.createdAt)\t\(.updatedAt)"'
-# per-job started/completed → duration (seconds), slowest first. (BSD/macOS date shown;
-# on GNU/Linux use: date -d "<ts>" +%s)
+# per-job duration in seconds, slowest first
 gh api "repos/$REPO/actions/runs/<runId>/jobs" --paginate \
-  -q '.jobs[] | "\(.name)\t\(.started_at)\t\(.completed_at)"' \
-  | awk -F'\t' '{ "date -j -f %Y-%m-%dT%H:%M:%SZ "$2" +%s" | getline s; \
-                  "date -j -f %Y-%m-%dT%H:%M:%SZ "$3" +%s" | getline e; \
-                  printf "%5d  %s\n", e-s, $1 }' | sort -rn | head -25
+  -q '.jobs[] | select(.started_at and .completed_at)
+      | "\((.completed_at|fromdateiso8601)-(.started_at|fromdateiso8601))\t\(.name)"' | sort -rn | head -25
 ```
 
 **(b) Per-step durations inside one slow job** (where the time goes within the long pole):
 
 ```bash
 gh api "repos/$REPO/actions/runs/<runId>/jobs" --paginate \
-  -q '.jobs[] | select(.name|test("<job-name>")) | .steps[] | "\(.name)\t\(.started_at)\t\(.completed_at)"'
+  -q '.jobs[] | select(.name|test("<job-name>")) | .steps[] | select(.started_at and .completed_at)
+      | "\((.completed_at|fromdateiso8601)-(.started_at|fromdateiso8601))\t\(.name)"' | sort -rn
 # eyeball: browser install? build? the test run itself? cache restore?
 ```
 
@@ -139,7 +137,7 @@ If either fails, you fixed the wrong thing — back to Step 2.
 ## Step 6 — SHIP + REPEAT
 
 - One PR per coherent speed change. Conventional commit, e.g. `ci: re-shard e2e 4→8 — <saving>` or `perf(ci): cache the build on PR — <saving>`.
-- Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project runs an auto-rebase automation, apply `do-not-rebase` only after observing a rebase-cancelled run (see `driving-prs-to-merge` / the issue control-field skill). Never `--admin`/`--no-verify`/force past the queue; respond to any `<bot-reviewer>` comments.
+- Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project has a review bot that posts after the PR opens, leave the PR unarmed: the `pr-comments` lane arms it after the review. If the project runs an auto-rebase automation, apply `do-not-rebase` only after observing a rebase-cancelled run (see `driving-prs-to-merge` / the issue control-field skill). Never `--admin`/`--no-verify`/force past the queue; respond to any `<bot-reviewer>` comments.
 - PR body: state the before→after wall-clock with measured numbers AND an explicit "coverage unchanged: same N specs / same gates" line so the reviewer can confirm the line wasn't crossed.
 - Then back to Step 1 with refreshed timing. The bottleneck set is never "done" — this is a CONTINUOUS lane.
 
@@ -202,4 +200,4 @@ Never edit a workflow in a way that changes a job's pass/fail — a too-tight ti
 
 ## Singleton lane
 
-There is **exactly one** `ci-speed-hunter` active at a time. Two collide on the CI workflow files, race on edits, and double-spend CI minutes re-timing the same jobs. If you are this lane and find another already running, defer to it. You routinely run *alongside* the flake hunter and the PR watcher lanes (`pr-checks`, `pr-comments`, `pr-cleanup`) — that is expected; just `git fetch origin <integration-branch> && git merge` before every push and keep your diff strictly the speed change.
+There is **exactly one** `ci-speed-hunter` active at a time. Two collide on the CI workflow files, race on edits, and double-spend CI minutes re-timing the same jobs. If you are this lane and find another already running, defer to it. You routinely run *alongside* the flake hunter and the PR watcher lanes (`pr-checks`, `pr-comments`, `pr-cleanup`) — that is expected; just `git fetch origin <integration-branch> && git merge origin/<integration-branch> --no-edit` before every push and keep your diff strictly the speed change.

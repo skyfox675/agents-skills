@@ -12,6 +12,10 @@ Pointer skill — the implementation is **not** stored here. The `name` above is
 - **What it does:** Strips filler and uses terse fragment-based output to cut tokens while keeping technical precision; multiple intensity and language variants.
 - **License:** see the JuliusBrussee/caveman repo LICENSE.
 
+## If you were told to load this skill and you are reading this
+
+The upstream plugin isn't installed here. Don't install it yourself; that is the operator's choice. Carry on with these rules: short fragments, no preamble, no recap. Keep every number, path, command and error exact. Never drop a "not", "never" or "only", and write a full sentence where a fragment could be read two ways.
+
 ## Installing this skill
 
 caveman is a full plugin — hooks, a session flag for auto-activation, a statusline token-savings badge, and slash commands. Copying this `SKILL.md` alone will **not** work. Run the upstream installer, which detects your agents and configures each:

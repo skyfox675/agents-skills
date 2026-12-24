@@ -30,7 +30,7 @@ This lane is light and read-mostly — cleanup is bounded shell + tracker API. R
 
 ## Lane (do not cross)
 
-You OWN: deleting merged local branches, removing spent `<worktree-dir>/*` worktrees, closing linked issues on merge, releasing the `<claim-lock>` (removing the claim marker + clearing assignee).
+You OWN: deleting merged local branches, removing spent `<worktree-dir>/*` worktrees, closing linked issues on merge, releasing the `<claim-lock>`.
 
 You do NOT touch: dispatching issues (the dispatch lane — `dispatching-subagents` / `orchestrating-slots`), CI/conflicts/queue (the `pr-checks` lane), open review threads (the `pr-comments` lane), deploy/infra health (a deploy lane, if your fleet runs one). Act on **closed PRs only** (MERGED or closed-unmerged) — never on open PRs, and never force a merge.
 
@@ -39,8 +39,8 @@ You do NOT touch: dispatching issues (the dispatch lane — `dispatching-subagen
 **Agent PR (shared definition across lanes):** a **closed** PR — merged OR closed-unmerged — whose author OR assignee = your login (`gh api user --jq .login`). Scope to YOUR login only; never clean another operator's branches/worktrees/issues.
 
 1. Find recently closed agent PRs not yet cleaned (both MERGED and closed-unmerged).
-2. **MERGED** → full close-out (see the issue-locking skill's close-on-merge protocol): close the linked issue (`Closes #N`) and/or transition the Jira issue to its done state, remove the `<claim-lock>` claim marker, clear the assignee, post a brief closing note.
-3. **Closed-unmerged (abandoned PR)** → release the lock so the issue is re-dispatchable: remove the claim marker, clear the assignee, post a note that the PR closed without merging. **Do NOT close the issue — leave it open.** This is the backstop for a dispatch that opened a PR then died: the lock is freed but the work is still tracked.
+2. **MERGED** → full close-out (see the issue-locking skill's close-on-merge protocol): close the linked issue (`Closes #N`) and/or transition the Jira issue to its done state, remove the `<claim-lock>` claim marker, post a brief closing note. **Keep the assignee:** on finished work it records who landed it.
+3. **Closed-unmerged (abandoned PR)** → release the lock so the issue is re-dispatchable: remove the claim marker **and** the assignee, post a note that the PR closed without merging. A leftover assignee makes the issue look claimed, and nobody picks it up. **Do NOT close the issue — leave it open.** This is the backstop for a dispatch that opened a PR then died: the lock is freed but the work is still tracked.
 4. **Local cleanup** (either case): delete the closed branch, `git worktree remove` the spent worktree under `<worktree-dir>`, prune.
 5. **Salvage caution:** before deleting any worktree/branch, confirm it belongs to a closed PR and not to in-flight work — a parallel actor may own it (see *Stalled-agent recovery* in `dispatching-subagents`). When unsure, skip and report; do not delete.
 

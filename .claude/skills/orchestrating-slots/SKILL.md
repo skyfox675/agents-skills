@@ -114,13 +114,13 @@ Multiple orchestrator sessions may run against one repo. The assignee field is t
 
 ## Slot state tracking
 
-Keep a task list with one entry per slot: what's dispatched, status (in_progress / completed), and the outcome recorded in the description. Keep no round counters or in-memory tallies — compute "merged since round start" from timestamps:
+If your session has task tools, keep one task per slot: what's dispatched, its status, and the outcome in the description. Many sessions have none. Then rebuild the slot table every round from the issues claimed by `$ME`, their lock comments and your open PRs. Keep no round counters or in-memory tallies — compute "merged since round start" from timestamps:
 
 ```bash
 gh pr list --state merged --search "merged:>=<round-start-iso>" --json number,title,mergedAt
 ```
 
-Counters die with the session; timestamps and labels don't. The payoff: any context reset, restart, or peer operator can reconstruct the loop state cold from the tracker plus the task list.
+Counters die with the session; timestamps and labels don't. The payoff: any context reset, restart, or peer operator can reconstruct the loop state cold from the tracker.
 
 ## Keeping the queue fed
 

@@ -15,7 +15,8 @@ who consumes it, and the resolution rules when signals conflict.
 All Jira reads and writes go through the **Atlassian MCP server** (the official
 Atlassian Remote MCP). Operations are referenced below by their canonical logical
 names (`getJiraIssue`, `editJiraIssue`, `searchJiraIssuesUsingJql`, etc.); the exact
-tool names depend on the connected server. Adopters without the Atlassian MCP can
+tool names depend on the connected server. If one is missing, look it up in
+[`references/jira-setup.md`](references/jira-setup.md): Atlassian renamed several. Adopters without the Atlassian MCP can
 substitute the Jira REST v3 API or a Jira CLI for the same operations — the protocol
 is identical, only the call surface changes. (Stated once here; assumed everywhere
 below.)
@@ -228,10 +229,14 @@ be missed by a correctly written query. Your issue-selection JQL must exclude bo
 ```
 project = <jira-project-key>
   AND statusCategory != Done
-  AND labels NOT IN (agent-claimed, do-not-dispatch)
+  AND (labels is EMPTY OR labels NOT IN (agent-claimed, do-not-dispatch))
   AND assignee is EMPTY
   ORDER BY priority DESC
 ```
+
+`labels NOT IN (…)` alone skips every issue that has no labels at all, so keep the
+`is EMPTY` half. If the project uses the `priority-P0` label fallback, `ORDER BY
+priority` has nothing to sort on: run the query once per priority label, P0 first.
 
 If you discover an issue was dispatched in error against a hold: stop the agent,
 revert anything pushed, and re-state the hold in a comment defensively (label stays).

@@ -32,6 +32,6 @@ Parse them as:
 
 4. **Hold flex (then dev) slots when the queue is gated.** If every open PR is blocked on one fix landing (a platform-wide advisory, a broken required check), dispatching more dev work only adds rebase thrash — fix the gate, hold the rest, resume filling after it clears.
 
-5. **Track and report.** Keep one task-list entry per slot (so state survives a context reset). End with a slot table: slot #, type (dev/rescue/flex), assignment (issue/PR numbers), model, status. Then operate the event loop per orchestrating-slots — verify every agent completion (verify-then-trust) before refilling its slot, and rebalance flex slots toward whichever side (dev/rescue) is under pressure each round.
+5. **Track and report.** If your session has task tools, keep one task per slot. If not, rebuild the slot table each round from the tracker, as orchestrating-slots describes. End with a slot table: slot #, type (dev/rescue/flex), assignment (issue/PR numbers), model, status. Then operate the event loop per orchestrating-slots — verify every agent completion (verify-then-trust) before refilling its slot, and rebalance flex slots toward whichever side (dev/rescue) is under pressure each round.
 
 If the slot count the operator gave conflicts with what reconciliation finds (e.g. `/dispatch 4` but you already own 5 open PRs), report the discrepancy and operate at the higher of the two rather than abandoning in-flight work — slots track reality, not aspiration.

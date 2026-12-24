@@ -35,6 +35,10 @@ all_markers=$(gh issue view <N> --json comments \
 # race window), earliest at= timestamp wins.
 ```
 
-Earliest-`at=`-wins is a deterministic tiebreak both parties compute independently — no negotiation channel needed. Active-marker comparison: consider only the newest marker per operator and ignore any marker whose `at=` timestamp predates the most recent "Session lock released" comment from that operator (released locks leave their comment in place but are no longer active).
+Earliest-`at=`-wins is a deterministic tiebreak both parties compute independently — no negotiation channel needed.
+
+**If you lost, take back only what is yours:** run `gh issue edit <N> --remove-assignee "$OPERATOR"`, then post a "Session lock released — lost the claim race" comment, so your marker stops counting. Leave `<claim-label>` on, because the winner's lock needs it. Then drop the issue and take the next candidate.
+
+Active-marker comparison: consider only the newest marker per operator and ignore any marker whose `at=` timestamp predates the most recent "Session lock released" comment from that operator (released locks leave their comment in place but are no longer active).
 
 The re-check is required **only** in multi-claim flows; for a single-issue claim the read-then-edit window is short enough that the race is negligible, and adding the ceremony everywhere is waste. Skipping it in batch flows lets two operators silently double-claim.

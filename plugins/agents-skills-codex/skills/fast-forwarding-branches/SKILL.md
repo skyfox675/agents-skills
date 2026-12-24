@@ -34,26 +34,31 @@ if [ "$BRANCH" != "<integration-branch>" ]; then
   echo "ff tick: skipped — primary is on '$BRANCH', not <integration-branch>"
 else
   BEFORE="$(git -C "$PRIMARY" rev-parse --short HEAD)"
-  git -C "$PRIMARY" pull --ff-only <remote> <integration-branch> 2>&1 | tail -8
+  LC_ALL=C git -C "$PRIMARY" pull --ff-only --no-stat <remote> <integration-branch> 2>&1
   AFTER="$(git -C "$PRIMARY" rev-parse --short HEAD)"
   echo "ff tick: $BEFORE -> $AFTER"
 fi
 ```
 
+Don't pipe the output through `tail` or `head`: on a blocked pull that cuts off the reason and part of the file list. `--no-stat` already keeps a normal tick short.
+
 Never substitute a bare `git pull` (it can merge), `pull --rebase`, `reset`, `checkout -f`, or `clean`. The only mutation this lane is ever allowed to make is a fast-forward that git itself judged safe.
 
 ## Decision table — match the output, do exactly the action, nothing else
 
+Read the rows from the top; the first match wins. A blocked pull also prints `Updating <old>..<new>`, so that line alone never means success. Only a changed SHA does.
+
 | Output contains | Meaning | Action |
 |---|---|---|
-| `Already up to date.` | Primary is already at the tip. Healthy no-op. | Report `ff tick: up to date (<sha>)`. Done. |
-| `Fast-forward` / `Updating <old>..<new>` | A real fast-forward landed. | Report `ff tick: fast-forwarded <old>..<new>`. Done. |
 | `skipped — primary is on '<branch>'` | Primary is parked on another branch. | Report the skip. Done — this is not an error, and you never switch branches to "fix" it. |
 | `Your local changes to the following files would be overwritten by merge:` | **Uncommitted work is sitting in the primary.** | **ALERT.** Report the blocked tick plus the verbatim file list. Change nothing — no stash, no checkout, no reset. Done. |
+| `untracked working tree files would be overwritten by merge:` | **New files that were never committed are in the way.** | **ALERT** exactly as above. Change nothing: don't delete or move them. Done. |
 | `cannot pull with rebase` / `You have unstaged changes` | Same class: a dirty primary. | **ALERT** exactly as above. Change nothing. |
 | `fatal: Not possible to fast-forward, aborting.` | The local branch has commits the remote does not — it has **diverged**. | **ALERT.** Report that the primary has diverged and name the commit count (`git -C "$PRIMARY" log --oneline <remote>/<integration-branch>..HEAD`). Never rebase or merge to reconcile it. Done. |
 | `Could not resolve host` / `unable to access` / `Connection refused` | Transient network. | Report `ff tick: network unreachable — retry next tick`. Done. No action. |
-| `There is no tracking information` / `no such ref` | Branch has no upstream, or the remote branch is gone. | **ALERT** with the exact message. Change nothing. Done. |
+| `There is no tracking information` / `no such ref` / `couldn't find remote ref` | Branch has no upstream, or the remote branch is gone. | **ALERT** with the exact message. Change nothing. Done. |
+| `Already up to date.` | Primary is already at the tip. Healthy no-op. | Report `ff tick: up to date (<sha>)`. Done. |
+| `ff tick: <old> -> <new>` with two different SHAs | A real fast-forward landed. | Report `ff tick: fast-forwarded <old>..<new>`. Done. |
 | Anything else | Unknown state. | **STOP. Do not improvise.** Report the command output verbatim and hand off to the operator. |
 
 ## Hard rules

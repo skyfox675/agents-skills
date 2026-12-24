@@ -6,7 +6,7 @@ Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. Each state 
 
 | State | Orchestrator action |
 |---|---|
-| `BLOCKED` | Normal — wait. If green-but-BLOCKED 30+ min, check threads first (raw GraphQL; `--json reviewThreads` can return empty). |
+| `BLOCKED` | Normal — wait. If green-but-BLOCKED 30+ min, check threads first (GraphQL; `gh pr view` has no field for them). |
 | `CLEAN` | Often `autoMerge=false` because the queue took over. Re-run `gh pr merge <N> --auto` — "already queued" is confirmation. |
 | `UNKNOWN` | Queue processing in flight — normal. |
 | `DIRTY` | Try `gh pr update-branch <N>` yourself; dispatch rescue only if it returns "Cannot update PR branch due to conflicts". |
@@ -16,7 +16,7 @@ Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. Each state 
 **False signals to rule out before any intervention:**
 
 - **Stale cancelled-run shadow.** GitHub aggregates check results per-*check*, not per-*run*: when run 1 for a SHA was cancelled and run 2 went green, the PR page still shows red. Verify with `gh run list --branch <branch> --workflow=<pr-ci-workflow> --limit 5` — a SUCCESS for the same SHA means the red is cosmetic.
-- **Merge-queue strategy rejection.** With a merge queue enabled, arm auto-merge with **no strategy flag** (`gh pr merge <N> --auto`) — the queue rejects the flag and the enrollment *silently drops*. Diagnose queue boots from the `gh-readonly-queue/<integration-branch>/pr-N` merge-group runs.
-- **Silently-dropped auto-merge.** Admin-merging one PR can clear the flag on others; a transient hitting a merge_group run ejects the PR *and* clears auto-merge. Sweep for CLEAN + `autoMerge=false` and re-arm each pass — idempotent and free. Skip a PR still waiting for its review bot; the `pr-comments` lane arms that one.
+- **Merge-queue strategy rejection.** With a merge queue enabled, arm auto-merge with **no strategy flag** (`gh pr merge <N> --auto`) — the queue rejects the flag and the enrollment *silently drops*. Diagnose queue boots from the `gh-readonly-queue/<integration-branch>/pr-<N>-<sha>` merge-group runs.
+- **Silently-dropped auto-merge.** Admin-merging one PR can clear the flag on others; a transient hitting a merge_group run ejects the PR *and* clears auto-merge. Sweep for CLEAN + `autoMerge=false` and re-arm each pass — idempotent and free. Skip two kinds: a PR still waiting for its review bot, which the `pr-comments` lane arms, and one that somebody took out of the queue on purpose (its newest queue event is a removal with reason `manual`; rule B in the `pr-checks` skill has the query).
 - **`gh pr edit` silent no-op.** It can exit 0, print a deprecation warning, and persist nothing. Verify mutations with `gh pr view --json <field>` or use the REST API.
-- **Green-but-stuck with zero queue activity** is almost always unresolved `<bot-reviewer>` threads — check threads first (raw GraphQL; `--json reviewThreads` can return empty), not the queue. See driving-prs-to-merge.
+- **Green-but-stuck with zero queue activity** is almost always unresolved `<bot-reviewer>` threads — check threads first (GraphQL; `gh pr view` has no field for them), not the queue. See driving-prs-to-merge.

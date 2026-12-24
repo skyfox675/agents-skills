@@ -66,7 +66,7 @@ For infra: confirm the signature in the failed job log, re-run the failed jobs (
 
 ## Step 1 — MINE: find the actual high-frequency flakes
 
-Don't guess. Pull the data, rank by frequency, fix worst-first. A test runner that retries usually emits a **`flaky`** summary line when a test fails then passes; CI that forbids flaky still exits non-zero. Grep run logs for `flaky` and the spec name. A merge_group red where the SAME sha passed at the PR-checks level is a flake that only surfaces under the speculative build's timing — the queue-killers. Set `REPO=<owner>/<repo>`.
+Don't guess. Pull the data, rank by frequency, fix worst-first. A test runner that retries usually emits a **`flaky`** summary line when a test fails then passes; CI that forbids flaky still exits non-zero. Grep run logs for `flaky` and the spec name. A merge_group red on a PR whose own checks passed is a **candidate**: either a flake that only surfaces under the queue's timing (the queue-killers), or a real conflict with the current base, which is `pr-checks`'s to fix. Call it a flake when the same spec also fails for unrelated PRs, or when this PR later passed the queue without a new push. Set `REPO=<owner>/<repo>`.
 
 **(a) Recent FAILED jobs across workflows** (the wide net):
 ```bash
@@ -87,9 +87,10 @@ gh pr checks <PR> --repo $REPO --json name,state,link \
 ```bash
 gh run list --repo $REPO --event merge_group --status failure --limit 30 \
   --json databaseId,headBranch -q '.[] | "\(.databaseId)\t\(.headBranch)"'
-# Cross-check: did the SAME sha pass at the PR gate? If yes → flake-only-in-queue (a top target).
-gh run list --repo $REPO --workflow <ci-workflow> --json headSha,conclusion \
-  -q '.[] | select(.headSha=="<sha>") | .conclusion'
+# headBranch ends in /pr-<N>-<sha>; that sha is not the PR's head, so look the PR up by number.
+# Cross-check: did PR <N>'s own checks pass? No output → yes → queue-only candidate (a top target).
+gh pr checks <N> --repo $REPO --json name,state \
+  -q '.[] | select(.state!="SUCCESS" and .state!="SKIPPED") | "\(.name)\t\(.state)"'
 ```
 
 **Raw `gh api`** for fields the CLI doesn't expose — the check-run annotations that quote the failing assertion, and step-level conclusions + durations:
@@ -133,13 +134,13 @@ Re-run the previously-flaky spec **MANY** times in a production build — repeat
 
 ## Step 6 — SHIP
 
-One PR per coherent root-cause cluster (don't bundle unrelated flakes — keep each reviewable). Conventional commit, e.g. `test: deflake <spec> — <mechanism>` or `fix: <root-cause> — deflake <spec>`. Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). Never `--admin`/`--no-verify`/force past the queue. Then Step 7, then back to Step 1 with refreshed history — a CONTINUOUS lane.
+One PR per coherent root-cause cluster (don't bundle unrelated flakes — keep each reviewable). Conventional commit, e.g. `test: deflake <spec> — <mechanism>` or `fix: <root-cause> — deflake <spec>`. Base `<integration-branch>`, hooks intact, auto-merge (`gh pr merge --auto <merge-strategy>`; omit the strategy flag under a merge queue). If the project has a review bot that posts after the PR opens, leave the PR unarmed: the `pr-comments` lane arms it after the review. Never `--admin`/`--no-verify`/force past the queue. Then Step 7, then back to Step 1 with refreshed history — a CONTINUOUS lane.
 
 ## Step 7 — UNSTICK the strays your fix just freed (AFTER the fix merges)
 
 Killing the flake on the integration branch is only half the job. While it was live, that flake **ejected other correct PRs** from the merge queue and **disarmed their auto-merge**. Those PRs now sit blocked on a **stale failed run from hours ago**, and nothing re-triggers them automatically. The queue looks jammed; it isn't — it's full of PRs blocked on history.
 
-**Once your fix PR has MERGED**, sweep every open PR whose only red is the shard you just fixed: re-run its stale failed `<ci-workflow>` run (`gh run rerun <id> --failed` — cheap, no checkout), and as reruns go green, re-arm any PR that flips to green-but-unarmed (`gh pr merge <pr> --auto`, no strategy flag under a queue). This is the re-arm-after-ejection mechanic the `pr-checks` and `pr-comments` watcher lanes own — coordinate with them rather than duplicating, and follow the discriminator in `driving-prs-to-merge` (a PR with merge_group history for its current head SHA was ejected; one with none was never armed — leave that to the comments lane).
+**Once your fix PR has MERGED**, sweep every open PR whose only red is the shard you just fixed: re-run its stale failed `<ci-workflow>` run (`gh run rerun <id> --failed` — cheap, no checkout), and as reruns go green, re-arm any PR that flips to green-but-unarmed (`gh pr merge <pr> --auto`, no strategy flag under a queue). This is the re-arm-after-ejection mechanic the `pr-checks` and `pr-comments` watcher lanes own — coordinate with them rather than duplicating, and use rule B in the `pr-checks` skill to tell an ejected PR from one that was never armed. Leave the second kind to the comments lane.
 
 **Two cautions, both load-bearing:**
 - **Verify the flake is actually fixed FIRST** — confirm zero `merge_group` failures on the fixed shard *after* your fix's merge time. Re-running before the fix lands just re-catches the flake.
@@ -179,7 +180,7 @@ await page.goto(`/path/to/${id}`)        // not: click home → list → row →
 You run inside the caveman-mode `ci-flake-hunter` agent. CI logs are huge — the main context risk. Load the `caveman` skill and conserve:
 
 - **Never** dump a full `gh run view --log` into context. Always pipe through `grep -iE` with the smallest decisive pattern (spec name, `flaky`, `✘`, `Timed out`). Quote only the one failing assertion line.
-- When a trawl stays bulky after filtering and your session can start sub-agents, send it to a read-only cheap-tier one (`caveman:cavecrew-investigator`) and keep only its conclusion.
+- When a trawl stays bulky after filtering and your session can start sub-agents, send it to a read-only cheap-tier one (such as the `scout` agent) and keep only its conclusion.
 - Status lines: terse fragments — `mined 12 reds; top=list ops(4/6) → store-hydration race → deflake PR #x (20/20 green)`.
 
 Caveman compresses *prose only* — `gh` commands, selectors, assertion lines, spec names stay byte-exact. Commit messages + PR bodies: normal prose, through the `humanizer` skill.

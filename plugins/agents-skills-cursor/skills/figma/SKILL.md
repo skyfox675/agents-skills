@@ -10,7 +10,7 @@ Pointer skill — the implementation is **not** stored here. The `name` above is
 - **Canonical source:** https://claude.com/plugins/figma
 - **Figma MCP setup:** https://help.figma.com/hc/en-us/articles/39888612464151-Claude-Code-and-Figma-Set-up-the-MCP-server
 - **MCP tool reference:** https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts/
-- **What it provides:** the Figma Dev Mode MCP (`get_variable_defs`, `get_code`, `get_image`, and `get_code_connect_map` when Code Connect is set up) plus skills such as `/implement-design`, `/create-design-system-rules`, and `/code-connect-components`.
+- **What it provides:** the Figma MCP (`get_variable_defs`, `get_design_context`, `get_screenshot`, `get_metadata`, and `get_code_connect_map` when Code Connect is set up) plus skills such as `/implement-design`, `/create-design-system-rules`, and `/code-connect-components`.
 - **Used by:** this repo's `figma-specs` skill and the `/figma-init-spec` / `/figma-refresh-spec` commands. They need the Figma MCP read tools; Code Connect is an optional accelerator, never required (the design→code map is repo-owned).
 
 ## Installing this skill / the Figma MCP
@@ -18,6 +18,6 @@ Pointer skill — the implementation is **not** stored here. The `name` above is
 - **Claude Code:** `/plugin install figma@claude-plugins-official`, then run `/plugin`, open the figma server, and authenticate to your Figma account.
 - **Cursor / GitHub Copilot:** add the Figma Dev Mode MCP server per Figma's setup docs above; its tools surface as `mcp__figma__*` (the prefix depends on your MCP config).
 
-**Server key matters.** The bundled `figma-*` commands and the `design-mapper` agent pre-approve `mcp__figma__*`, which assumes the Figma Dev Mode MCP is registered under the server key **`figma`**. The plugin route (`figma@claude-plugins-official`) exposes the tools under `mcp__plugin_figma_figma__*` instead — in that case allowlist that prefix (and re-key the agent's `tools`). Register under `figma` for the bundled grants to work as-is.
+**Server key matters.** The plugin exposes the tools under `mcp__plugin_figma_figma__*`. A server you register yourself under the key **`figma`** exposes them under `mcp__figma__*`. The bundled `figma-*` commands and the `design-mapper` agent name both. With any other key, allowlist its prefix in `.claude/settings.json` and add it to the agent's `tools`.
 
 Do not copy the upstream body into this file; that would freeze the version and defeat the pointer.

@@ -110,7 +110,7 @@ Treat `<bot-reviewer>` comments identically to human review comments. For each: 
 gh api repos/<owner>/<repo>/pulls/<PR#>/comments     # all line comments (bot + human)
 gh pr view <PR#> --json reviews,comments             # review summaries + top-level comments
 
-# gh pr view --json reviewThreads can return EMPTY even when threads exist — use raw GraphQL:
+# gh pr view has no field for review threads (reviewThreads fails as an unknown field) — use GraphQL:
 gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){
   repository(owner:$o,name:$r){ pullRequest(number:$n){
     reviewThreads(first:50){ nodes{ id isResolved path
@@ -162,7 +162,7 @@ After resolving locally, always re-run `<local-gate>` against the merged result 
 
 ## Merge-queue operations
 
-A green PR head proves nothing about the queue, which re-runs the full suite on its own merge-group branch: diagnose from those runs. A transient failure there **ejects the PR AND clears auto-merge**, so re-arm `gh pr merge --auto` after every ejection. Read [`references/merge-queue.md`](references/merge-queue.md) when the queue ejects a PR, when a push to a queued branch is rejected (GH006), or when the queue has not moved for 30 minutes.
+A green PR head proves nothing about the queue, which re-runs the full suite on its own merge-group branch: diagnose from those runs. A transient failure there **ejects the PR AND clears auto-merge**, so re-arm `gh pr merge --auto` once you know it was ejected. Read [`references/merge-queue.md`](references/merge-queue.md) when the queue ejects a PR, when a push to a queued branch is rejected (GH006), or when the queue has not moved for 30 minutes.
 
 ## Several stuck PRs: which first
 

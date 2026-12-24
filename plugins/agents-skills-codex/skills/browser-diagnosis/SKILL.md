@@ -20,9 +20,9 @@ Use the first one that's connected. If **none** is available: don't fake it — 
 
 | Step | claude-in-chrome | Playwright MCP | Cypress MCP | Chrome DevTools MCP |
 |---|---|---|---|---|
-| Isolate a context | `tabs_context_mcp` then a new tab group | a fresh browser context/tab | its own browser instance | `new_page` |
+| Isolate a context | `tabs_context_mcp`, then `tabs_create_mcp` | a fresh browser context/tab | its own browser instance | `new_page` |
 | Navigate | `navigate` | `browser_navigate` | `cypress_navigate` | `navigate_page` |
-| Read network | `read_network_requests` | `browser_network_requests` | `cypress_evaluate` (fetch/XHR shim) or `cy.intercept` in a spec | `list_network_requests` |
+| Read network | `read_network_requests` | `browser_network_requests`, then `browser_network_request` for one request's headers and body | `cypress_evaluate` (fetch/XHR shim) or `cy.intercept` in a spec | `list_network_requests`, then `get_network_request` for one request's headers and body |
 | Read console | `read_console_messages` | `browser_console_messages` | `cypress_evaluate` (capture console) | `list_console_messages` |
 | Run JS / shim fetch | `javascript_tool` | `browser_evaluate` | `cypress_evaluate` | `evaluate_script` |
 | DOM snapshot | `read_page` / `find` | `browser_snapshot` | `cypress_snapshot` (ARIA) | `take_snapshot` |
@@ -33,16 +33,16 @@ Use the first one that's connected. If **none** is available: don't fake it — 
 
 - **Chrome** — the `claude-in-chrome` extension; tools `mcp__claude-in-chrome__*`.
 - **Playwright** — `npx @playwright/mcp@latest`, register under server key `playwright`; tools `mcp__playwright__browser_*`.
-- **Cypress** — `npx cypress-mcp --project .` (needs Cypress ≥ 12 in the project and `npx playwright install chromium`), register under server key `cypress`; tools `mcp__cypress__cypress_*`. Cypress has no direct network-reader tool — capture the failing request with a `cypress_evaluate` fetch/XHR shim (the same shim technique, step 2) or `cy.intercept` in a spec.
+- **Cypress** — the server with these browser tools is [yashpreetbathla/cypress-mcp](https://github.com/yashpreetbathla/cypress-mcp). Clone it, read it, then run `npm install`, `npx playwright install chromium` and `npm run build`. Register `dist/index.js` under server key `cypress`; tools `mcp__cypress__cypress_*`. It needs Cypress ≥ 12 in your project. Don't use `npx cypress-mcp`: the npm package with that name is a different project that runs specs and has no browser tools. Cypress has no direct network-reader tool — capture the failing request with a `cypress_evaluate` fetch/XHR shim (the same shim technique, step 2) or `cy.intercept` in a spec.
 - **Chrome DevTools** — register the `chrome-devtools-mcp` server under key `chrome-devtools`; tools `mcp__chrome-devtools__*`.
 
-These are the prefixes the bundled commands pre-approve. If your server uses a different key, allowlist its tools in `.claude/settings.json`. Drop the servers you want into your project's `.mcp.json` (`cypress-mcp`'s `--project` points at the app under test, which must have Cypress installed):
+These are the prefixes the bundled commands pre-approve. If your server uses a different key, allowlist its tools in `.claude/settings.json`. Drop the servers you want into your project's `.mcp.json` (the Cypress server's `--project` points at the app under test, which must have Cypress installed):
 
 ```json
 {
   "mcpServers": {
     "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] },
-    "cypress":    { "command": "npx", "args": ["cypress-mcp", "--project", "."] },
+    "cypress":    { "command": "node", "args": ["<path-to-clone>/dist/index.js", "--project", "."] },
     "chrome-devtools": { "command": "npx", "args": ["chrome-devtools-mcp@latest"] }
   }
 }

@@ -1,7 +1,7 @@
 ---
-description: "Re-read Figma and diff it against the design specs by stable id, then report drift — separating pure reorganization (no code change) from real token/size/state changes (a precise re-touch list routed to code via Code Connect). Run after designs or the Figma file get moved around. Optional scope arg. Example — /figma-refresh-spec, or /figma-refresh-spec \"Checkout flow\""
+description: "Re-read Figma and diff it against the design specs by stable id, then report drift — separating pure reorganization (no code change) from real token/size/state changes (a precise re-touch list with the code file for each). Run after designs or the Figma file get moved around. Optional scope arg. Example — /figma-refresh-spec, or /figma-refresh-spec \"Checkout flow\""
 argument-hint: "[scope: page | flow | component set | id] [model:sonnet|opus]"
-allowed-tools: mcp__figma__get_variable_defs, mcp__figma__get_code_connect_map, mcp__figma__get_code, mcp__figma__get_image, Read, Write, Edit, Glob, Grep, Bash(git rev-parse:*), Bash(git log:*), Bash(git diff:*)
+allowed-tools: mcp__figma__get_variable_defs, mcp__figma__get_code_connect_map, mcp__figma__get_design_context, mcp__figma__get_screenshot, mcp__figma__get_metadata, mcp__plugin_figma_figma__get_variable_defs, mcp__plugin_figma_figma__get_code_connect_map, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_metadata, Read, Write, Edit, Glob, Grep, Bash(git rev-parse:*), Bash(git log:*), Bash(git diff:*)
 ---
 
 # /figma-refresh-spec — detect design drift and produce a re-touch list

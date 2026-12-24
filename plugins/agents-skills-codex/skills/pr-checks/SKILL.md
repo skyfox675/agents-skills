@@ -33,7 +33,7 @@ A **single-lane, interval-driven loop** — one concern, scanned end-to-end ever
 **Find the cause before you edit, make the fix yourself, and use a sub-agent when it pays.** Most fixes here are small: a type error, a mock, a conflict. Make them on the PR branch in its worktree, run `<local-gate>`, push. If your session can start sub-agents, hand a fix over when it is separate and sizeable, such as red checks on two PRs at once. Name the PR, branch, worktree and failing job in the brief, and ask back for the cause, the pushed SHA and the gate result.
 
 - **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `references/model-defaults.md` in the `dispatching-subagents` skill).
-- **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate failing code). The `gh` / `gh api graphql` queue commands below you run yourself — they are cheap and you are the brain reading their output.
+- **Read-only lookups go to the cheap tier** when your session can start sub-agents (the `scout` agent, to locate failing code). The `gh` / `gh api graphql` queue commands below you run yourself — they are cheap and you are the brain reading their output.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see `gh-issue-labels` / `jira-issue-fields`).
 
 Run the loop on the workhorse tier. Merge-queue diagnosis (head-green ≠ queue-green, poison-pill vs flake, ejected vs never-armed, wedge detection) is the highest-attention reasoning in this lane and the one place to consider operator-gated premium escalation — never on your own.
@@ -76,17 +76,28 @@ gh run list --repo <owner>/<repo> --event merge_group --workflow "<required-chec
 # headBranch = gh-readonly-queue/<integration-branch>/pr-<N>-<sha>  →  that PR N failed the QUEUE run
 ```
 
-A PR whose **merge_group** run **failed** (not `cancelled` — see C) is a poison pill. **Confirm real, not flake** — a flake is the *same head SHA with both a pass AND a fail*, so fetch every conclusion for that SHA (drop the status filter):
+A failed **merge_group** run (not `cancelled` — see C) makes that PR a suspect. **Confirm it before you dequeue anything:** list every queue run the PR has had since its last push.
+
+A queue run has a commit of its own, so matching on the PR's head SHA always finds nothing. Match the branch name, and count from the time the head was pushed. The commit date won't do, because a rebased commit can be days older than its push.
 
 ```bash
-SHA=$(gh pr view <PR#> --repo <owner>/<repo> --json headRefOid --jq .headRefOid)
-gh run list --repo <owner>/<repo> --event merge_group --workflow "<required-checks-workflow>" --limit 40 \
-  --json headSha,conclusion --jq "[.[]|select(.headSha==\"$SHA\")|.conclusion]"
-# contains BOTH "success" and "failure" → flake → gh run rerun, do NOT dequeue or code-fix
-# only "failure" (no success for this SHA)  → real poison pill → proceed
+R=<owner>/<repo>; N=<PR#>
+SHA=$(gh pr view $N --repo $R --json headRefOid --jq .headRefOid)
+PUSHED=$(gh api "repos/$R/commits/$SHA/check-suites" --jq '[.check_suites[].created_at]|min')
+gh run list --repo $R --event merge_group --workflow "<required-checks-workflow>" \
+  --created ">=$PUSHED" --limit 200 --json headBranch,conclusion \
+  --jq "[.[]|select(.headBranch|contains(\"/pr-$N-\"))|.conclusion]"
 ```
 
-For a real merge_group failure:
+| Queue runs since the last push | Verdict |
+|---|---|
+| both `success` and `failure` | **Flake**, or the base was broken and is fixed now. Not this PR's fault: rule B, no code fix. |
+| only `failure` | Read the failing job's log. A known transient, or a job that also fails for unrelated PRs → flake: rule B. Anything else, or the same failure again after two re-arms → **real poison pill**. |
+| no `failure` | Innocent: rule B. |
+
+The queue branch holds this PR **plus the entries ahead of it**. When several PRs failed at about the same time, suspect the one that was furthest ahead and clear the others by rule B.
+
+For a real poison pill:
 
 1. **Dequeue + disarm** so it stops dropping groups (`--disable-auto` alone does NOT dequeue):
    ```bash
@@ -97,19 +108,28 @@ For a real merge_group failure:
 2. Treat the merge_group failure as a real failing check → fix it on its branch. **Merge `origin/<integration-branch>` in first** — the failure is usually a semantic conflict with the current base (typecheck, mock drift) the head run never saw.
 3. If it can't be fixed this tick, convert to **draft** (`gh pr ready <PR#> --undo`). A draft cannot re-enter the queue, so a sibling lane re-arming on green head checks can't re-poison. Mark ready (`gh pr ready <PR#>`) when fixed.
 
-**B. Re-arm innocent ejected PRs.** `CLEAN` + no `mergeQueueEntry` + no `autoMergeRequest` is **not** enough — those three read identically for a PR ejected from the queue AND for a brand-new PR the `pr-comments` lane has not armed yet (review threads still pending). Arming the latter races the comments lane and can merge before review. **Discriminator:** an ejected PR has a **`merge_group` run for its _current_ head SHA** (the run cancelled/failed when its group dropped); a never-armed PR has **no merge_group history at all**. Re-arm only when ALL hold:
+**B. Re-arm innocent ejected PRs.** `CLEAN` + no `mergeQueueEntry` + no `autoMergeRequest` is **not** enough — those three read identically for a PR ejected from the queue AND for a brand-new PR the `pr-comments` lane has not armed yet (review threads still pending). Arming the latter races the comments lane and can merge before review. **The PR's newest queue event tells them apart.** Re-arm only when ALL hold:
 
-1. A merge_group run exists for the PR's current head SHA → it was queued, then ejected:
+1. The newest queue event says it was ejected since its last push (`$PUSHED`, from A):
    ```bash
-   SHA=$(gh pr view <PR#> --repo <owner>/<repo> --json headRefOid --jq .headRefOid)
-   gh run list --repo <owner>/<repo> --event merge_group --json headSha,conclusion \
-     --jq "[.[]|select(.headSha==\"$SHA\")]|length"     # >0 → was queued → ejected;  0 → never-armed, NOT yours
+   gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+     timelineItems(last:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename
+       ... on RemovedFromMergeQueueEvent{createdAt reason}}}}}}' -f o=<owner> -f r=<repo> -F n=<PR#> \
+     --jq '.data.repository.pullRequest.timelineItems.nodes[0]'
    ```
+
+   | Newest queue event | Meaning |
+   |---|---|
+   | Removed after `$PUSHED`, `reason` is `failed_checks` or anything else but the two below | **Ejected** → yours to re-arm |
+   | Removed, `reason` is `manual` | Somebody took it out on purpose → leave it |
+   | Removed, `reason` is `merged` | Done |
+   | None, or removed before `$PUSHED` | Not armed yet for this code → the `pr-comments` lane's |
+   | Added | Still queued → nothing to do |
 2. Head checks green AND **all review threads resolved** (never re-arm a PR with open bot/human threads — that gate is the `pr-comments` lane's).
 3. Not currently in the queue, no live auto-merge.
    Then: `gh pr merge <PR#> --auto` (NO `--squash`/strategy flag — a merge queue REJECTS it and silently drops enrollment).
 
-A PR with **zero** merge_group history is *never-armed*, not ejected → leave it to the `pr-comments` lane's initial arm-after-review; do not touch it. This rule is the **re-arm-after-ejection** case only.
+A poison pill you fixed has new commits, so it counts as not armed yet: the review bot looks at it again and `pr-comments` arms it. This rule is the **re-arm-after-ejection** case only.
 
 **C. `cancelled` ≠ `failed`.** A `cancelled` merge_group run is collateral from another PR's group-drop (the cancel-on-destroy workflow), NOT this PR's fault. Do not treat it as a poison pill — treat the PR as an innocent ejection (rule B).
 
@@ -117,10 +137,11 @@ A PR with **zero** merge_group history is *never-armed*, not ejected → leave i
 
 ```bash
 gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){
-  pullRequest(number:$n){ mergeQueueEntry{ state position enqueuedAt } } } }' -f o=<owner> -f r=<repo> -F n=<PR#>
+  pullRequest(number:$n){ mergeQueueEntry{ state position enqueuedAt } } } }' -f o=<owner> -f r=<repo> -F n=<PR#> \
+  --jq '.data.repository.pullRequest.mergeQueueEntry | if . then {state, position, minutes: ((now-(.enqueuedAt|fromdateiso8601))/60|floor)} else "not queued" end'
 ```
 
-`state == UNMERGEABLE` → conflict against base → dequeue + merge `origin/<integration-branch>` (step 4) or draft. Wedged: `state == AWAITING_CHECKS` with `enqueuedAt` more than ~30 min ago and no merge_group run started → dequeue → `gh pr update-branch` → re-arm. Compute the age from `enqueuedAt` with your platform's date arithmetic (e.g. on BSD/macOS `date -j -f %Y-%m-%dT%H:%M:%SZ`).
+`state == UNMERGEABLE` → conflict against base → dequeue + merge `origin/<integration-branch>` (step 4) or draft. Wedged: `state == AWAITING_CHECKS`, `minutes` above ~30 and no merge_group run started → dequeue → `gh pr update-branch` → re-arm.
 
 **Title-format trap:** a single bad PR title (e.g. 2+ leading caps, if the ruleset gates on title format) boots the entire merge group it shares. If a group keeps dropping with no failing test, check titles and fix via API edit: `gh api -X PATCH repos/<owner>/<repo>/pulls/<PR#> -f title='<lowercase conventional>'`.
 

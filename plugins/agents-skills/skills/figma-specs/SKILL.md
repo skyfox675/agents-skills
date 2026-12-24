@@ -15,7 +15,7 @@ Figma **node IDs** and published **component / style / variable keys** are stabl
 
 Drift is only actionable if you know *which code* a changed component maps to. **Do not depend on Figma Code Connect for this** — it needs paid Dev Mode and a publishing step that may not be available or allowed. Instead the mapping lives in the spec itself and is built locally:
 
-1. **Discover by name.** Dispatch the cheap `scout` agent to grep the codebase for the component/token whose name matches the Figma component or variable (e.g. Figma `Button/Primary` → `src/ui/Button.tsx`). Record the candidate `file:line` and a confidence.
+1. **Discover by name.** Grep the codebase (send it to the cheap `scout` agent if your session can start sub-agents and the search is broad) for the component/token whose name matches the Figma component or variable (e.g. Figma `Button/Primary` → `src/ui/Button.tsx`). Record the candidate `file:line` and a confidence.
 2. **Confirm once.** For low-confidence or ambiguous matches, ask the operator (an emoji-answerable comment or interactive question, as the recon skills do) and record the answer. A confirmed mapping is permanent until the code moves.
 3. **Optional accelerator:** if Code Connect *happens* to be set up, `get_code_connect_map` can seed/verify the mapping for free — use it when present, never require it.
 
@@ -29,11 +29,12 @@ What a component or screen *must do* belongs in a requirement spec, in the **wri
 
 ## Figma MCP tools used
 
-Read via the Figma MCP. **Register the Figma Dev Mode MCP under the server key `figma`** so these `mcp__figma__*` tools — and the `design-mapper` agent's tool grants — resolve. (The `figma@claude-plugins-official` plugin instead exposes them under `mcp__plugin_figma_figma__*`; if you use the plugin, allowlist that prefix in `.claude/settings.json` and re-key the `design-mapper` agent's `tools`.) All but the last tool work without Code Connect:
+Read via the Figma MCP. Install the official plugin (`figma@claude-plugins-official`, tools under `mcp__plugin_figma_figma__*`) or register the server under the key `figma` (tools under `mcp__figma__*`). The `design-mapper` agent is granted both prefixes. With any other key, add its prefix to that agent's `tools`. All but the last tool work without Code Connect:
 
 - **`get_variable_defs`** — the variables/styles in a selection (color, spacing, typography). These tokens are where the "tiny differences" live; diffing them is the core drift signal.
-- **`get_code`** — the design's generated implementation, as a reference for what changed (not as the diff target).
-- **`get_image`** — a screenshot for visual-fidelity confirmation when a property diff is ambiguous.
+- **`get_metadata`** — an outline of a selection: ids, names, types, positions and sizes. Use it first on a large frame, then read only the nodes you need.
+- **`get_design_context`** — the design's generated implementation, as a reference for what changed (not as the diff target).
+- **`get_screenshot`** — a screenshot for visual-fidelity confirmation when a property diff is ambiguous.
 - **`get_code_connect_map`** — *optional*: node id → Code Connect component, only if Code Connect is configured. Skip silently if not.
 
 If even variable reads aren't available (no Dev Mode at all), degrade to operator-exported tokens/screenshots and mark confidence low.
@@ -51,7 +52,7 @@ Frontmatter carries `figma_id` / `figma_key`, `kind`, `code` + `code_source`, `s
 
 ## Init (`/figma-init-spec`)
 
-Pull the design system via the Figma MCP and write the spec set anchored to ids/keys. Discover domains (component groups, screen flows) from the file. For each component, build the design→code map with `scout` (name discovery) + operator confirmation; seed from Code Connect only if it's already there. Report how many components are mapped vs unmapped.
+Pull the design system via the Figma MCP and write the spec set anchored to ids/keys. Discover domains (component groups, screen flows) from the file. For each component, build the design→code map by name search + operator confirmation; seed from Code Connect only if it's already there. Report how many components are mapped vs unmapped.
 
 ## Refresh and the drift report (`/figma-refresh-spec`)
 
@@ -62,9 +63,9 @@ Re-read Figma, diff against the snapshot **by stable id**, and classify each ent
 | **Moved / reorganized** | same id/key, different page/section/frame | update the `locator` only — **no code change**. This is the churn the team keeps wrongly re-touching; report it as "reorg, no-op". |
 | **Renamed** | same id, new name | update the label; no code change. |
 | **Changed** | a token/dimension/spacing/state value differs | record the exact **before → after** delta and the mapped code path → a line on the **re-touch list**. |
-| **Added** | a new id/key | spec it; run `scout` to propose its code mapping. |
+| **Added** | a new id/key | spec it; search the code by name to propose its mapping. |
 | **Removed** | an id/key is gone | mark the spec deprecated; flag the now-dead code. |
-| **Code moved** | mapped `file:line` no longer matches | re-run `scout` to relocate it; update `code:`. |
+| **Code moved** | mapped `file:line` no longer matches | search again to relocate it; update `code:`. |
 
 When a **changed**, **added** or **removed** entry affects a state or an interaction and the snapshot links to specs, name those IDs on its re-touch line as "spec to review". The refresh never edits a requirement spec: the design changing doesn't mean the owner agreed.
 
@@ -73,11 +74,11 @@ The report is split into two lists: **"reorganization only — ignore"** and **"
 ## Anti-patterns
 
 - **Keying a spec to a page/frame name or position.** It breaks the moment a designer moves it — the exact failure this skill exists to prevent. Key on the node id / component key.
-- **Depending on Code Connect.** It's a paid, optional accelerator. The repo-owned map (scout + confirm) is the source of truth.
+- **Depending on Code Connect.** It's a paid, optional accelerator. The repo-owned map (search + confirm) is the source of truth.
 - **Re-touching code for a pure move.** Same id, same values, new location = no visual change = no code change. The report flags these so you don't.
 - **Letting small token drifts accumulate.** The refresh surfaces every delta with its code target; fix each once, when it appears.
 - **Writing requirements into a snapshot.** "The button is disabled while saving" is a rule; it goes in a writing-specs spec, and the snapshot links to it.
-- **Trusting `get_code` output as the diff.** Diff the **variables/properties** (`get_variable_defs`) by id, not regenerated code, which varies run to run.
+- **Trusting `get_design_context` output as the diff.** Diff the **variables/properties** (`get_variable_defs`) by id, not regenerated code, which varies run to run.
 
 ## Token discipline
 

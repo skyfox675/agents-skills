@@ -31,7 +31,7 @@ A **single-lane, interval-driven loop** — one concern, scanned end-to-end ever
 **Make the fixes yourself, and use a sub-agent when it pays.** Most review fixes are a few lines: apply them on the PR branch in its worktree, run the tests, commit, push. If your session can start sub-agents, hand one over when the work is separate and sizeable, such as fixes on two PRs at once or one that needs a long read of code you won't use again. Name the PR, branch, worktree and thread in the brief, and ask back for the pushed SHA and the test result.
 
 - **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `references/model-defaults.md` in the `dispatching-subagents` skill).
-- **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate something). Nothing that edits.
+- **Read-only lookups go to the cheap tier** when your session can start sub-agents (the `scout` agent, to locate something). Nothing that edits.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see the `gh-issue-labels` / `jira-issue-fields` skills). Counter-replies you post yourself are normal prose, written by you.
 
 Run the loop on the workhorse tier. Judging a thread (valid fix vs reasoned counter) and the arm/disarm gate are the high-attention steps; the one place to consider operator-gated premium escalation, never on your own.
@@ -48,7 +48,7 @@ You do NOT touch: dispatching new issues (the dispatch lane — see `dispatching
 
 **Agent PR (shared definition across lanes):** an open PR whose author OR assignee = your login (`gh api user --jq .login`) — opened by a sub-agent this operator dispatched. Scope every scan to YOUR login only; never touch another operator's PRs.
 
-1. List open agent PRs. For each, list unresolved review threads via the GraphQL query in `driving-prs-to-merge` (`gh pr view --json reviewThreads` can return EMPTY even when threads exist — use raw GraphQL). Treat `<bot-reviewer>` threads identically to human threads.
+1. List open agent PRs. For each, list unresolved review threads via the GraphQL query in `driving-prs-to-merge` (`gh pr view` has no field for review threads — use raw GraphQL). Treat `<bot-reviewer>` threads identically to human threads.
 2. For each unresolved thread:
    - **Valid** → apply the fix on the PR branch.
    - **Wrong / out of scope** → post a reasoned counter-reply (verify before agreeing or refusing — no performative agreement, no reflexive dismissal).
@@ -66,7 +66,7 @@ Enable auto-merge only when **BOTH** hold:
 
 When both true: `gh pr merge <PR#> --auto <merge-strategy>` (merge queue active → omit the strategy flag, or the queue silently drops enrollment — see `driving-prs-to-merge`).
 
-**After arming, keep watching the PR.** A late bot/human comment can still land once the PR is already queued — the original race. Do NOT assume the queue holds for a new unresolved thread. If a fresh thread appears on an armed PR: `gh pr merge <PR#> --disable-auto` first, then fix → push → resolve → re-arm per this gate.
+**After arming, keep watching the PR.** A late bot/human comment can still land once the PR is already queued — the original race. Do NOT assume the queue holds for a new unresolved thread. If a fresh thread appears on an armed PR: `gh pr merge <PR#> --disable-auto` first, then fix → push → resolve → re-arm per this gate. If the PR is already in the queue, `--disable-auto` doesn't take it out and GitHub rejects your push: dequeue it as well (the command is in `references/merge-queue.md` of the `driving-prs-to-merge` skill).
 
 Never post `<ai-mention-trigger>` from any agent — it is a human-only trigger; one AI session invoking another creates unsupervised loops. Enforce with a permission deny rule matching the mention string.
 

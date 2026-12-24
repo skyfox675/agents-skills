@@ -10,7 +10,7 @@ The protocols live in the **driving-prs-to-merge** skill (PR lifecycle, CI triag
 
 ## PR rescue (`/rescue <pr#>`)
 
-1. **Snapshot the PR**: `gh pr view <N> --json state,mergeStateStatus,autoMergeRequest,labels,headRefName` + `gh pr checks <N>` + unresolved review threads via the GraphQL query in driving-prs-to-merge (`--json reviewThreads` can return empty — use raw GraphQL). If the PR is already merged or closed, stop and say so — fixes pushed to merged branches are orphaned (re-land via fresh branch if work is needed).
+1. **Snapshot the PR**: `gh pr view <N> --json state,mergeStateStatus,autoMergeRequest,labels,headRefName` + `gh pr checks <N>` + unresolved review threads via the GraphQL query in driving-prs-to-merge (`gh pr view` has no field for them). If the PR is already merged or closed, stop and say so — fixes pushed to merged branches are orphaned (re-land via fresh branch if work is needed).
 
 2. **Rule out false signals first**, per the skill's catalog: stale cancelled-run shadow (a newer SUCCESS run for the same SHA), queued-not-broken (`CLEAN` + `autoMerge=false` → re-run `gh pr merge <N> --auto`; "already queued" is confirmation), silently-dropped auto-merge (re-arm, it's idempotent), green-but-stuck (almost always unresolved bot threads, not the queue).
 

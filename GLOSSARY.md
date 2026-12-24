@@ -32,7 +32,7 @@ See `dispatching-subagents`, the `/dispatch` command, and the `implementer` agen
 
 A single-lane interval loop over a surface that already exists.
 
-It wakes on a schedule (`/loop <interval> start`), scans everything in its lane, does the one thing it owns, reports a single line, and goes back to sleep. Watchers are reactive. They respond to state sitting on PRs right now, and they do not go looking for trouble elsewhere.
+It has a session of its own (`claude --agent <name>`) and wakes on a schedule (`/loop <interval> start`). It scans everything in its lane, does the one thing it owns, reports a single line, and goes back to sleep. Watchers are reactive. They respond to state sitting on PRs right now, and they do not go looking for trouble elsewhere.
 
 The watchers in this repo:
 

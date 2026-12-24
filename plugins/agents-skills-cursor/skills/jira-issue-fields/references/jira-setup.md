@@ -17,5 +17,25 @@ already has. Before the first dispatch round, confirm that those fields exist:
 - **Issue types** — confirm `Bug` / `Story` / `Task` (or your project's equivalents)
   exist; discover the exact set via `getJiraProjectIssueTypesMetadata`.
 
+## Tool names
+
+These skills use the names from Atlassian's first MCP server. The current one
+(`https://mcp.atlassian.com/v2/mcp`) renamed some:
+
+| Name in these skills | On the current server |
+| --- | --- |
+| `addCommentToJiraIssue` | `addOrEditJiraIssueComment` |
+| `getTransitionsForJiraIssue` | `listJiraIssueTransitions` |
+| `getJiraProjectIssueTypesMetadata` | `listJiraProjectIssueTypesMetadata` |
+| `getVisibleJiraProjects` | `listJiraProjects` |
+
+It also lists only its most-used tools. Reach the others, such as
+`listJiraIssueTransitions` and `lookupJiraAccountId`, through `discover` and then
+`executeRead`, or connect to the same address with `?tools=all`. For your own
+`accountId`, `atlassianUserInfo` is enough.
+
+`transitionJiraIssue` takes a transition's ID, not a status name. List the issue's
+transitions first and pick the one that leads to the status you want.
+
 After setup, record the bindings table (top of SKILL.md) in the project's CLAUDE.md
 so every orchestrator session resolves the same values.
