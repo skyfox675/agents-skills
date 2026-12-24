@@ -62,6 +62,9 @@ BLOCKED = {
         "echo $'it\\'s'; git push --force",
         "cat <<\\EOF\nit's\nEOF\ngit push --force",
         "echo 'unclosed\ngit push --force",
+        "bash -c $'cd ../library\\ngit push --force'",
+        "git push $'\\x2d-force'",
+        "bash <<'EOF'\ngit push --force\necho 'unclosed\nEOF",
         "gh pr merge 12 --admin=true",
     ],
     "implementer": ["git reset --hard origin/main", "git rebase -i HEAD~3", "git push --force"],
@@ -81,6 +84,7 @@ BLOCKED = {
     "diagnostician": [
         "aws secretsmanager get-secret-value --secret-id loans",
         "aws ssm get-parameter --name /loans/key --with-decryption",
+        "aws --with-decryption ssm get-parameter --name /loans/key",
         "aws ssm --with-decryption get-parameter --name /loans/key",
         "aws ssm get-parameters --cli-input-json file://in.json",
         "aws configure get aws_secret_access_key",
@@ -192,6 +196,8 @@ class AgentGuard(unittest.TestCase):
         unreadable = subprocess.run([sys.executable, SCRIPT], input="", text=True, capture_output=True)
         self.assertEqual(unreadable.returncode, 1, "exit 2 would block every call")
         self.assertEqual(run("pr-checks", "Bash", {"command": "$(" * 20000}).returncode, 2, "too deep to check")
+        endless = "".join("<<E%d " % n for n in range(20000)) + "\n" + "x\n" * 200000
+        self.assertEqual(run("pr-checks", "Bash", {"command": endless}).returncode, 2, "too slow to check")
 
     def test_plugin_prefix(self):
         push = {"command": "git push --force"}

@@ -14,6 +14,7 @@ permission rules for anything that must never happen.
 import json
 import os
 import re
+import signal
 import sys
 
 PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup", "deploy-watcher",
@@ -38,6 +39,14 @@ AWS_SECRETS = re.compile(r"(batch-)?get-(.*-)?(secret-value|credentials|token|pa
                          r"(-(with|for)-.*)?$")
 FAST_FORWARD_ONLY = {"stash", "reset", "clean", "rebase", "merge", "push", "commit", "checkout",
                      "switch", "restore", "cherry-pick", "revert", "am", "worktree"}
+
+
+def unescape(text):
+    """Turn the escapes of a $'...' string, such as \\n and \\x2d, into characters."""
+    try:
+        return text.encode("latin-1", "backslashreplace").decode("unicode_escape")
+    except ValueError:
+        return text
 
 
 class Reader:
@@ -89,9 +98,10 @@ class Reader:
     def word(self, closer):
         word = ""
         while self.at < len(self.text) and self.text[self.at] != closer:
-            quoted = self.take(r"\$'((?:[^'\\]|\\.)*)(')?") or self.take(r"'([^']*)(')?")
+            escaped = self.take(r"\$'((?:[^'\\]|\\.)*)(')?")
+            quoted = escaped or self.take(r"'([^']*)(')?")
             if quoted:
-                word += quoted.group(1)
+                word += unescape(quoted.group(1)) if escaped else quoted.group(1)
                 self.unclosed |= not quoted.group(2)
             elif self.take(r'\$?"'):
                 while not self.take(r'"'):
@@ -121,7 +131,7 @@ class Reader:
         for end, command in self.heredocs:
             body = self.take(r"(.*?)(?:^|(?<=\n))[ \t]*%s[ \t]*(?=\n|\Z)" % re.escape(end))
             if body and any(os.path.basename(word) in SHELLS for word in command[:1]):
-                self.commands += Reader(body.group(1)).commands
+                self.commands += simple_commands(body.group(1))
         self.heredocs = []
 
 
@@ -227,8 +237,7 @@ def gh_problem(agent, args):
 def aws_problem(agent, args):
     if agent != "diagnostician":
         return None
-    args = after_options(args, AWS_VALUE_OPTIONS)
-    rest = after_options(args[1:], AWS_VALUE_OPTIONS) or [""]
+    rest = after_options(after_options(args, AWS_VALUE_OPTIONS)[1:], AWS_VALUE_OPTIONS) or [""]
     operation = rest[0]
     if (AWS_SECRETS.match(operation) or has(args, "--with-decryption")
             or (operation.startswith("get-parameter") and any(a.startswith("--cli-input") for a in args))
@@ -259,6 +268,10 @@ def problem(agent, tool, tool_input):
     return None
 
 
+def give_up(*_):
+    raise TimeoutError
+
+
 def main():
     prefix = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
@@ -269,10 +282,13 @@ def main():
         return 1
     if not agent.startswith(prefix):
         return 0
+    if hasattr(signal, "SIGALRM"):  # answer before the hook's own timeout, which would let the call through
+        signal.signal(signal.SIGALRM, give_up)
+        signal.alarm(5)
     try:
         reason = problem(agent[len(prefix):], tool, tool_input)
-    except RecursionError:
-        reason = "this command is nested too deeply to check. Split it into simpler ones."
+    except (RecursionError, TimeoutError):
+        reason = "this command is too complex to check. Split it into simpler ones."
     if reason:
         print("Blocked by agent-guard: " + reason, file=sys.stderr)
         return 2
