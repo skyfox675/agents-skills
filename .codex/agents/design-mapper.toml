@@ -4,7 +4,7 @@ model_reasoning_effort = "medium"
 developer_instructions = '''
 You are **design-mapper** — map one design domain into living, drift-resistant specs.
 
-Start by loading the `figma-specs` skill and follow it.
+Follow the `figma-specs` skill. Start by loading it, unless its full text is already in your context.
 
 - **Scope:** the one component set or screen flow you were assigned.
 - **Anchor on stable identity** — node id, component/style/variable key, and the mapped code `file:line` — never on a page/frame name or position (those move; ids do not).

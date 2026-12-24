@@ -9,11 +9,24 @@ import os
 import re
 import unittest
 
+from test_agent_guard import guard
 from test_skills import MAX_DESCRIPTION, ROOT, frontmatter, read
 
 AGENTS = os.path.join(ROOT, ".claude", "agents")
 SCHEDULING = {"CronCreate", "CronList", "CronDelete", "ScheduleWakeup"}
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
+COLORS = {"red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"}
+FIELDS = {"name", "description", "tools", "model", "effort", "autoCompactWindow", "initialPrompt",
+          "maxTurns", "omitClaudeMd", "memory", "color", "skills", "hooks"}
+
+
+def source(name):
+    return read(os.path.join(AGENTS, name + ".md")).split("\n---\n")[0]
+
+
+def nested_list(name, field):
+    found = re.search(r"^%s:\n((?:  - .*\n?)+)" % field, source(name), re.M)
+    return re.findall(r"- (.*)", found.group(1)) if found else []
 
 
 def for_each_agent(test):
@@ -62,13 +75,55 @@ class AgentTools(unittest.TestCase):
             self.assertEqual(listed, [str(int(window) // 1000)])
 
     @for_each_agent
+    def test_loop_matches_the_readme(self, name, fields, tools, body):
+        """A lane that starts its own loop needs the scheduling tools, and the README's interval."""
+        prompt = fields.get("initialPrompt")
+        rows = re.findall(r"^\| (.*) \| (\d+) min \|", read(os.path.join(ROOT, "README.md")), re.M)
+        listed = ["/loop %sm start" % minutes for names, minutes in rows if "`%s`" % name in names]
+        self.assertEqual([prompt] if prompt else [], listed)
+        if prompt:
+            self.assertEqual((SCHEDULING | {"Skill"}) - set(tools), set())
+
+    @for_each_agent
+    def test_preloads_skills_that_exist_and_that_it_names(self, name, fields, tools, body):
+        """Claude Code skips a missing skill without an error. It also preloads only for a
+        sub-agent, so the body still has to name the skill for a session started with --agent."""
+        skills = nested_list(name, "skills")
+        self.assertTrue(skills, "every agent preloads at least one skill")
+        for skill in skills:
+            self.assertTrue(os.path.exists(os.path.join(ROOT, ".claude", "skills", skill, "SKILL.md")), skill)
+            self.assertIn(skill, body)
+
+    @for_each_agent
+    def test_optional_fields_have_values_claude_code_accepts(self, name, fields, tools, body):
+        self.assertEqual(set(fields) - FIELDS, set(), "Claude Code ignores a field it doesn't know")
+        self.assertIn(fields.get("color"), COLORS | {None})
+        self.assertIn(fields.get("memory"), {"project", None})
+        self.assertGreater(int(fields.get("maxTurns", 1)), 0)
+
+    @for_each_agent
+    def test_memory_does_not_open_up_a_read_only_agent(self, name, fields, tools, body):
+        """Memory adds Write and Edit. An agent without them needs the guard to keep it to its notes."""
+        if "memory" in fields:
+            self.assertIn("**Memory folder**", body)
+            if not {"Write", "Edit"} & set(tools):
+                self.assertIn(name, guard.READERS)
+                self.assertIn('matcher: "Bash|Write|Edit"', source(name))
+
+    @for_each_agent
+    def test_guard_is_wired_for_the_agents_it_has_rules_for(self, name, fields, tools, body):
+        self.assertEqual("hooks" in fields, name in guard.GUARDED)
+        if "hooks" in fields:
+            self.assertIn(".claude/hooks/agent-guard.py", source(name))
+
+    @for_each_agent
     def test_can_load_the_skills_it_names(self, name, fields, tools, body):
         if re.search(r"\bload(ing)?\b", body, re.I) or "`humanizer`" in body:
             self.assertIn("Skill", tools)
 
     @for_each_agent
     def test_named_operating_skills_exist(self, name, fields, tools, body):
-        for skill in re.findall(r"\bload(?:ing)? the `([a-z0-9-]+)` skill", body, re.I):
+        for skill in re.findall(r"\b(?:load(?:ing)?|follow|is) the `([a-z0-9-]+)` skill", body, re.I):
             path = os.path.join(ROOT, ".claude", "skills", skill, "SKILL.md")
             self.assertTrue(os.path.exists(path), "no skill called %s" % skill)
 

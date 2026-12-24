@@ -18,6 +18,9 @@ commands differ per tool, so each payload pulls from that tool's generated mirro
 Codex plugins carry skills, MCP servers, hooks and apps, but not agents or commands,
 so the Codex payload is skills only. Its agents ship as .codex/agents/ instead.
 
+The Claude payload also takes .claude/hooks: agent-guard.py, and the hooks.json that wires
+it, because Claude Code ignores hooks in a plugin agent's own frontmatter.
+
 The mirrors are produced by sync-agents.py and sync-commands.py, so run those first
 (the Makefile's `sync` target already orders them ahead of this script).
 
@@ -40,6 +43,7 @@ PLUGINS = {
         "skills": (".claude/skills", "skill-dirs"),
         "agents": (".claude/agents", "md-files"),
         "commands": (".claude/commands", "md-files"),
+        "hooks": (".claude/hooks", "files"),
     },
     "agents-skills-cursor": {
         "skills": (".claude/skills", "skill-dirs"),
@@ -59,9 +63,9 @@ def collect(payload):
         src = os.path.join(ROOT, rel_src)
         if not os.path.isdir(src):
             continue
-        if kind == "md-files":
+        if kind in ("md-files", "files"):
             for f in sorted(os.listdir(src)):
-                if f.endswith(".md"):
+                if f.endswith(".md") if kind == "md-files" else os.path.isfile(os.path.join(src, f)):
                     files[os.path.join(sub, f)] = os.path.join(src, f)
         else:  # a skill is a directory containing a SKILL.md
             for name in sorted(os.listdir(src)):
