@@ -157,6 +157,8 @@ class Page(HTMLParser):
     def strict(self):
         for odd in re.finditer(r"<!---?>|--!>", self.source):
             self.fail(f"{odd[0]} ends a comment in a browser; write comments as <!-- text -->", odd.start())
+        for odd in re.finditer(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", self.source):
+            self.fail(f"a control character, {odd[0]!r}; remove it", odd.start())
         end = 0
         for bare in re.finditer("<", self.source):
             if bare.start() in self.tokens:
@@ -525,14 +527,20 @@ def loads_something(css):
 
 
 def policy_is_first(spec):
-    """The policy only covers what comes after it, and only counts inside <head>."""
+    """Whether <head> starts with the UTF-8 charset and then the policy.
+
+    The policy only covers what comes after it and only counts inside <head>, and
+    another charset would make a browser read other text than this script did.
+    """
     node, step = spec.root, 0
     for tag in ("html", "head", "meta"):
         for child in node.children:
             if isinstance(child, str):
                 if child.strip(BLANKS):
                     return False
-            elif tag == "meta" and list(child.attrs) == ["charset"] and child.tag == "meta" and step == 0:
+            elif tag == "meta" and step == 0:
+                if child.tag != "meta" or child.attrs.get("charset", "").lower() != "utf-8":
+                    return False
                 step = 1
             elif child.tag == tag:
                 node = child
@@ -574,6 +582,8 @@ def safety_problems(spec):
                 report(f"an event handler, {key} on <{node.tag}>")
             elif key not in ATTRS and not key.startswith(("aria-", "data-")):
                 report(f"{kind(key, 'an attribute specs do not use')}, {key} on <{node.tag}>")
+            elif key == "charset" and value.lower() != "utf-8":
+                report(f"another character set, {value!r}", 'keep only <meta charset="utf-8">')
             elif key == "style" and loads_something(value):
                 report(f"an outside request in the style of <{node.tag}>")
             elif key == "href" and node.tag != "a":
@@ -582,8 +592,8 @@ def safety_problems(spec):
                 report(f"a script or data link, {scheme_of(value)}:")
     if not (spec.meta_error or spec.errors) and not policy_is_first(spec):
         report("no content security policy, or a different one, or one in the wrong place",
-               f'put <meta http-equiv="Content-Security-Policy" content="{CSP}"> first in the head, '
-               "after <meta charset> only")
+               'start the head with <meta charset="utf-8"> and then '
+               f'<meta http-equiv="Content-Security-Policy" content="{CSP}">')
     return [(spec.id, message) for message in seen]
 
 

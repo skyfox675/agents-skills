@@ -30,7 +30,9 @@ Apply IN ORDER, stop at first match:
    "reasonable", "intuitive", "complex", "robust") without measurable detail;
    an undecided reference (e.g. "configure webhook" with no
    destination/format/auth); deferred subsystem with no decision logged in
-   <decision-records>; a recorded code/spec deviation with no resolution; or
+   <decision-records>; a recorded code/spec deviation with no resolution;
+   a cited spec scenario (e.g. FEAT-LOAN-001.R1.S1) marked `problem`, or one
+   marked `assumed` that the issue doesn't ask the operator to confirm; or
    a UI requirement with no anchor in <design-source>. Post ONE comment using
    the stall template below, set the state, STOP. No lane label or Priority.
 2. LANE → lane-plumbing if likely-touched files include any of

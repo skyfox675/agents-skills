@@ -61,7 +61,7 @@ Every scenario has exactly one state, in `data-state`.
 | `assumed` | Yellow | The writer filled a gap. A reason is required |
 | `problem` | Red | It contradicts something else, or a serious question is open. A reason is required |
 
-The reason goes in `<p class="state">` and starts with the word, `Assumed:` or `Problem:`, so color is never the only signal.
+The reason goes in `<p class="state">` and starts with the word, `Assumed:` or `Problem:`, so color is never the only signal. Write it for any reader: "the lending rules don't say", not "you didn't say".
 
 ### Markup
 
@@ -117,7 +117,7 @@ retired_ids: []
 3. Contents, `<nav id="contents">`. Generated.
 4. Summary, `<section id="summary">`: what this is for and who it's for, in a few sentences.
 5. Requirements, `<section id="requirements">`.
-6. Open questions, only if there are any.
+6. Open questions, only if there are any. Link the scenario a question decides; a question that no scenario covers yet can stand alone.
 7. Any further sections the project wants, such as data or background.
 8. Changelog, `<section id="changelog">`: `<table class="changelog">`, newest first, with version, date, what changed and why.
 

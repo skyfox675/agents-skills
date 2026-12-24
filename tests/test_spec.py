@@ -436,7 +436,7 @@ class Safety(SpecCase):
 
     def test_markup_a_browser_could_read_differently(self):
         cases = {
-            "ends a comment": ("<!--> <b>x</b> -->", "<!---> x -->", "<!-- x --!> y -->"),
+            "ends a comment|ends in an odd way": ("<!--> <b>x</b> -->", "<!---> x -->", "<!-- x --!> y -->"),
             "write &lt;": ("<p>1 < 2</p>", "<p>I </3 this</p>", "<!element x>"),
             "not plainly written": ("<p class=x>x</p>", '<p title="a<b">x</p>', '<p id="x"class="y">x</p>',
                                     "<p>x</p class>"),
@@ -477,6 +477,7 @@ class Safety(SpecCase):
             "after the style": without.replace("</style>\n", "</style>\n" + policy),
             "in the body": without.replace("<header>", policy + "<header>"),
             "after text": text.replace("<head>", "x<head>"),
+            "without a charset": text.replace('<meta charset="utf-8">\n', ""),
             "after a space only Python ignores": text.replace("<head>", "&nbsp;<head>"),
             "after an em space": text.replace("<head>\n", "<head>\u2003\n"),
             "with an em space in it": text.replace("default-src 'none'", "default-src\u2003'none'"),
@@ -485,6 +486,13 @@ class Safety(SpecCase):
             with self.subTest(name):
                 write(self.path, page)
                 self.only("no content security policy")
+
+
+    def test_only_utf8(self):
+        self.change('<meta charset="utf-8">', '<meta charset="iso-2022-jp">')
+        self.assertIn("another character set, 'iso-2022-jp'", run("check")[1])
+        self.put("<p>\x1b$B</p>", render=False)
+        self.only("a control character")
 
 
 class AgainstBase(SpecCase):

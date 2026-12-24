@@ -54,6 +54,7 @@ Never use `gh pr edit` for repairs — it can exit 0, print a GraphQL deprecatio
 Why each step:
 
 - **Self-assignment at creation** is the scoping mechanism when multiple operators/agents run concurrently: `gh pr list --assignee @me` is how each operator filters their in-flight work. Author is automatic; assignee is what the filter reads. (See the issue-locking skill (**gh-issue-locking** / **jira-issue-locking**) for the full multi-operator protocol.)
+- **Scenario IDs in the body**: if the issue cites spec scenarios (such as `FEAT-LOAN-001.R1.S1`), list each one with the test that proves it, so a reviewer can check the PR against the spec.
 - **Auto-merge at open** means the PR merges the moment gates clear, with no babysitting.
 - **Merge-queue caveat (battle-tested):** when a merge queue manages `<integration-branch>`, `gh pr merge --auto --squash` is *rejected by the queue and the auto-merge enrollment silently drops* — no error appears on the PR; it just never merges. Pass `--auto` with no strategy flag. This was the root cause of auto-merge "mysteriously dropping" across many PRs in practice.
 - **Re-issue rule:** if auto-merge enrollment is rejected at open (e.g. a review requirement not yet satisfiable), it does NOT queue itself for later. Note it in the PR body and explicitly re-run `gh pr merge <PR#> --auto` once the blocker clears, or the green PR sits unmerged indefinitely. The command is idempotent — "already queued to merge" is confirmation, not an error.
