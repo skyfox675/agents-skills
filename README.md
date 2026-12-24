@@ -2,9 +2,8 @@
 
 Ready-made helpers for AI coding assistants. You say what is wrong or what you want in plain words. They write it up as a clear ticket, build it, test it and get it merged, and they ask you when something is unclear.
 
-```mermaid
-flowchart LR
-  A["You: 'the export<br/>button does nothing'"] --> B[Clear ticket] --> C[Code and tests] --> D[Checks and review] --> E[Merged]
+```text
+"the export button does nothing" → ticket → code and tests → review → merged
 ```
 
 You choose how far it goes. One command only writes the ticket, another builds it, and an agent called `dev-director` can take care of the whole line.
