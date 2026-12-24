@@ -178,7 +178,7 @@ Codex only loads a project's `.codex/` folder once you trust the project. It ask
 trust_level = "trusted"
 ```
 
-The agents keep their names, so you ask for them the same way, for example "spawn a scout agent to find where the session is refreshed". `scout` runs on `gpt-6-luna`, the cheap tier, and the rest run on your session's model. To have them in every project, copy `.codex/agents/*.toml` into `~/.codex/agents/` instead. Codex has no per-agent tool allowlist, so the read-only agents (`scout`, `reviewer`, `verifier`, `diagnostician`) stay read-only because their instructions say so, not because a tool is switched off. Run Codex with `-s read-only` if you need that enforced.
+The agents keep their names, so you ask for them the same way, for example "spawn a scout agent to find where the session is refreshed". `scout` and `branch-ff` run on `gpt-6-luna`, the cheap tier, and the rest run on your session's model. To have them in every project, copy `.codex/agents/*.toml` into `~/.codex/agents/` instead. Codex has no per-agent tool allowlist, so the read-only agents (`scout`, `reviewer`, `verifier`, `diagnostician`) stay read-only because their instructions say so, not because a tool is switched off. Run Codex with `-s read-only` if you need that enforced.
 
 Commands come as Codex custom prompts in `.codex/prompts/`. Codex only reads prompts from your home folder, so copy them there (`cp .codex/prompts/*.md ~/.codex/prompts/`) and run them as `/prompts:<name>`, for example `/prompts:gh-issue the export button does nothing`. OpenAI has deprecated custom prompts in favour of skills, but they still work.
 
@@ -278,23 +278,43 @@ The helper skills below point at tools maintained elsewhere. You install them in
 
 These are the workers the commands spawn, plus the single-lane watchers and CI hunters you run continuously with `/loop`. Each one runs on the cheapest model that fits, which is how heavy work stays cheap. The canonical agents live in `.claude/agents/`. Running `make sync-agents` generates the Cursor (`.cursor/agents/`), Copilot (`.github/agents/`), Kiro (`.kiro/agents/`), OpenCode (`.opencode/agents/`), and Codex (`.codex/agents/`) copies, so every supported tool gets them.
 
-To run a lane, give it a session of its own. Start Claude Code as that agent, then set the interval:
+To run a lane, give it a session of its own:
 
 ```text
 claude --agent pr-checks --autocompact 200k
-/loop 10m start
 ```
 
-`--autocompact` sets how full the context gets before Claude Code summarizes it. A lane that runs all day costs less with a small window, and the hunters need more history. Use these sizes:
+Six lanes start their own loop, so there is nothing to type after that. The others wait for you to give an interval, such as `/loop 10m start`.
 
-| Lane | Flag |
+| Lane | Runs every | Flag |
+|---|---|---|
+| `pr-dispatcher`, `pr-checks`, `pr-comments` | 5 min | `--autocompact 200k` |
+| `pr-cleanup` | 30 min | none |
+| `ci-flake-hunter`, `ci-speed-hunter` | 30 min | `--autocompact 500k` |
+| `deploy-watcher` | you choose | `--autocompact 200k` |
+| `token-bleed-hunter` | you choose | none |
+| `branch-ff` | you choose | `--autocompact 100k` |
+
+To change an interval, edit `initialPrompt` in the agent's file. Don't type a second `/loop`: both would run. The loop lasts as long as the session. A lane that another session starts as a sub-agent can't keep a schedule, so it runs one tick and reports.
+
+`--autocompact` sets how full the context gets before Claude Code summarizes it. A lane that runs all day costs less with a small window, and the hunters need more history. The agent files carry the same sizes as `autoCompactWindow`, but Claude Code reads that field only for a sub-agent, and there it can only lower the window. With `--agent`, only the flag counts.
+
+**If you installed the plugin,** use the full name and start the loop yourself, because Claude Code ignores `initialPrompt` in a plugin's agents: run `claude --agent agents-skills:pr-checks --autocompact 200k`, then type `/loop 5m start`.
+
+**Memory.** Every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer` and `reviewer`, keeps notes between sessions in `.claude/agent-memory/<agent>/` of the repo they run in. Commit that folder to share the notes with your team, or add it to `.gitignore`. In a public repo, ignore it.
+
+**Guard hook.** [`.claude/hooks/agent-guard.py`](.claude/hooks/agent-guard.py) checks each command of the agents below before it runs, and blocks the ones their instructions already forbid. It catches slips and is not a sandbox, so keep your branch protection and permission rules.
+
+| Agents | Blocked |
 |---|---|
-| `pr-dispatcher`, `pr-checks`, `pr-comments`, `deploy-watcher` | `--autocompact 200k` |
-| `ci-flake-hunter`, `ci-speed-hunter` | `--autocompact 500k` |
+| `implementer`, `pr-rescuer`, `pr-checks`, `pr-comments`, `pr-cleanup`, `deploy-watcher`, and the three hunters | `--no-verify`, a force-push without a lease, `gh pr merge --admin` |
+| `implementer` | also `git reset --hard` and `git rebase -i` |
+| `deploy-watcher` | also `git revert` |
+| `branch-ff` | anything but a fast-forward |
+| `reviewer` | approving a PR, commits, pushes, and writes outside its own notes |
+| `diagnostician` | AWS calls that change something or read a secret, commits, pushes, new PRs |
 
-The agent files carry the same sizes as `autoCompactWindow`, but Claude Code reads that field only when another session starts the lane as a sub-agent, and there it can only lower the window. With `--agent`, only the flag counts.
-
-If you installed the plugin and the name isn't found, use `claude --agent agents-skills:pr-checks`. The loop lasts as long as the session. A lane that another session starts as a sub-agent can't keep a schedule, so it runs one tick and reports.
+The hook needs `python3`. It comes with the plugin, and with the `.claude/` folder if you copy that into a project, where it runs once you have trusted the folder. If you copy agents to `~/.claude/agents/` instead, copy the script to `~/.claude/hooks/` and change the path in each agent's `hooks` field.
 
 | Agent | Tier | Backs | What it does |
 |---|---|---|---|
@@ -311,7 +331,7 @@ If you installed the plugin and the name isn't found, use `claude --agent agents
 | `ci-speed-hunter` | workhorse | `/loop` CI-speed lane | Mines CI timing and cuts wall-clock latency without losing coverage. |
 | `ci-flake-hunter` | workhorse | `/loop` CI-flake lane | Root-causes flaky jobs and fixes them forward. Never masks. |
 | `token-bleed-hunter` | workhorse | `/loop` token lane | Finds token bleed in agent sessions from OTel and transcripts, fixes it in harness config, and verifies the saving after merge. |
-| `branch-ff` | workhorse | `/loop` fast-forward lane | Keeps the primary checkout current with `pull --ff-only`. Alerts, never clobbers. |
+| `branch-ff` | cheap | `/loop` fast-forward lane | Keeps the primary checkout current with `pull --ff-only`. Alerts, never clobbers. |
 | `diagnostician` | workhorse | `use-aws`, `use-chrome`, recon | Read-only AWS and browser repro that returns evidence. |
 | `verifier` | workhorse | dispatch, recon, spelunking | Verify-then-trust gate. Trusts no claim unchecked. |
 | `spelunker` | workhorse | `/spelunking-init-spec` | Maps one domain of a codebase into specs. |

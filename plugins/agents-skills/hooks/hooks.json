@@ -1,0 +1,17 @@
+{
+  "description": "For the plugin only. Claude Code ignores hooks in a plugin agent's frontmatter, so the plugin wires agent-guard.py here. Calls that don't come from one of this plugin's agents stop at the case statement.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); case \"$input\" in *agents-skills:*) printf '%s' \"$input\" | python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-guard.py\" agents-skills: ;; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
