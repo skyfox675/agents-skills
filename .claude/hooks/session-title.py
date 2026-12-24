@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 TITLES = {
+    "dev-director": "Dev-Director",
     "pr-dispatcher": "PR-Dispatcher",
     "pr-checks": "PR-Checks",
     "pr-comments": "PR-Comments",

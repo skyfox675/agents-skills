@@ -12,6 +12,7 @@ from test_skills import ROOT
 HOOKS = os.path.join(ROOT, ".claude", "hooks")
 SCRIPT = os.path.join(HOOKS, "session-title.py")
 LANES = {
+    "dev-director": "🔄 Dev-Director: library",
     "pr-dispatcher": "🔄 PR-Dispatcher: library",
     "pr-checks": "🔄 PR-Checks: library",
     "pr-comments": "🔄 PR-Comments: library",

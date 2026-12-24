@@ -10,6 +10,7 @@ import re
 import unittest
 
 from test_agent_guard import guard
+from test_lanes import lanes
 from test_skills import MAX_DESCRIPTION, ROOT, frontmatter, read
 
 AGENTS = os.path.join(ROOT, ".claude", "agents")
@@ -64,15 +65,15 @@ class AgentTools(unittest.TestCase):
         self.assertEqual(len(tools), len(set(tools)), "a tool is listed twice")
 
     @for_each_agent
-    def test_compact_window_matches_the_readme(self, name, fields, tools, body):
-        window = fields.get("autoCompactWindow")
-        rows = re.findall(r"^\| (.*) \| `--autocompact (\d+)k` \|$", read(os.path.join(ROOT, "README.md")), re.M)
-        listed = [size for names, size in rows if "`%s`" % name in names]
-        if window is None:
-            self.assertEqual(listed, [])
-        else:
+    def test_lane_flags_match_the_readme(self, name, fields, tools, body):
+        """Claude Code ignores effort and autoCompactWindow with --agent, so the README's flags carry them."""
+        flags, window = "--effort " + fields["effort"], fields.get("autoCompactWindow")
+        if window:
             self.assertGreaterEqual(int(window), 100000, "Claude Code ignores a smaller window")
-            self.assertEqual(listed, [str(int(window) // 1000)])
+            flags += " --autocompact %dk" % (int(window) // 1000)
+        rows = re.findall(r"^\| (.*) \| (?:\d+ min|you choose) \| `(.*)` \|$", read(os.path.join(ROOT, "README.md")), re.M)
+        listed = [row for names, row in rows if "`%s`" % name in names]
+        self.assertEqual(listed, [flags] if name in lanes.LANES else [])
 
     @for_each_agent
     def test_tier_and_effort_match_the_docs(self, name, fields, tools, body):
@@ -97,8 +98,9 @@ class AgentTools(unittest.TestCase):
         prompt = fields.get("initialPrompt")
         rows = re.findall(r"^\| (.*) \| (\d+) min \|", read(os.path.join(ROOT, "README.md")), re.M)
         listed = ["/loop %sm start" % minutes for names, minutes in rows if "`%s`" % name in names]
-        self.assertEqual([prompt] if prompt else [], listed)
-        if prompt:
+        loops = prompt and prompt.startswith("/loop")
+        self.assertEqual([prompt] if loops else [], listed)
+        if loops:
             self.assertEqual((SCHEDULING | {"Skill"}) - set(tools), set())
 
     @for_each_agent

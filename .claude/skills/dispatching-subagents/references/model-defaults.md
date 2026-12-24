@@ -13,7 +13,7 @@ Models change often. Treat the **task → tier** mapping as stable; treat the **
 | Dev implementation, issue filing/grooming, technical recon, the orchestration loop, verification | **workhorse** | the bulk of real work; a Sonnet-class model handles it |
 | Hard/cross-cutting reasoning the operator explicitly escalates (gnarly recon, a stuck verify, architecture calls) | **premium** (operator-gated) | only when accuracy genuinely needs it; never self-escalated (see the control-field skills) |
 
-Default the loop **and** verification to **workhorse**; escalate to premium only on an explicit operator instruction or `agent-model:` label. Four agents always run on premium, by the maintainer's decision: `ci-flake-hunter`, `ci-speed-hunter`, `token-bleed-hunter` and `spelunker`.
+Default the loop **and** verification to **workhorse**; escalate to premium only on an explicit operator instruction or `agent-model:` label. Five agents always run on premium, by the maintainer's decision: `dev-director`, `ci-flake-hunter`, `ci-speed-hunter`, `token-bleed-hunter` and `spelunker`.
 
 ## Tier → model (defaults — update as availability shifts)
 
@@ -34,11 +34,11 @@ Each agent file sets its own `effort`. An operator's chat instruction or an `age
 | Effort | Agents | Why |
 |---|---|---|
 | **low** | `scout`, `builder` | a lookup or a small edit; there is little to work out |
-| **medium** | `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `branch-ff`, `verifier`, `design-mapper` | follows a written procedure, with some judgement on each item |
+| **medium** | `dev-director`, `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `branch-ff`, `verifier`, `design-mapper` | follows a written procedure, with some judgement on each item |
 | **high** | `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
 | **xhigh** | `ci-flake-hunter`, `ci-speed-hunter`, `token-bleed-hunter`, `spelunker` | long investigations across many runs, sessions or files, on the premium tier |
 
-Claude Code reads `effort` from the agent file. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. For the premium agents it also goes into Cursor's model line. Otherwise the tools document no effort field for agents, so theirs run at the tool's default. In Codex the premium agents keep the session's model, because its premium model isn't on every plan.
+Claude Code reads `effort` from the agent file when the agent runs as a sub-agent. A session started with `--agent` ignores it, so pass `--effort` there. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. For the premium agents it also goes into Cursor's model line. Otherwise the tools document no effort field for agents, so theirs run at the tool's default. In Codex the premium agents keep the session's model, because its premium model isn't on every plan.
 
 ## Offload bulky mechanical work to a cheap-tier subagent
 
