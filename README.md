@@ -293,7 +293,7 @@ If you installed the plugin and the name isn't found, use `claude --agent agents
 | `builder` | workhorse | small dispatches | Surgical one- or two-file edits. Refuses bigger scope. |
 | `reviewer` | workhorse | `/dispatch`, pre-merge | Adversarial diff review, tagged by severity. |
 | `implementer` | workhorse | `/dispatch` dev slots | Builds one issue, writes tests, opens a PR. |
-| `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, hands the PR off at open and refills the slot once it closes. |
+| `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, and refills the slot as soon as the PR opens. Run it with `pr-checks` and `pr-comments`, which take the PR from there. |
 | `pr-rescuer` | workhorse | `/rescue` | Unsticks stuck PRs and red CI. |
 | `pr-comments` | workhorse | `/loop` review lane | Drives bot and human review threads to resolved, then arms auto-merge. |
 | `pr-checks` | workhorse | `/loop` CI lane | Keeps checks green and the merge queue healthy. Head-green is not queue-green. |

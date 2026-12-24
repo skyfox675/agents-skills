@@ -18,8 +18,8 @@ Operator logins are never hardcoded: resolve yours at runtime with `ME=$(gh api 
 ## The slot model
 
 - **A slot is one concurrent unit of agent work**: an implementer dispatch, a rescue, a review-thread sweep, a recon dispatch. The operator sets N via `<slot-count>`; default 2–3 when unstated.
-- **A slot is held from claim-lock placement until the linked PR closes** (merge or close). A PR stuck on CI or review still holds its slot — treating it as free and dispatching a replacement is how queues over-fill during incidents.
-- **Lanes split risk.** Leaf work (low conflict risk — isolated features, single-surface fixes) fills autonomously up to its cap. Plumbing work (shared infrastructure, high conflict risk — CI config, shared schemas, lockfiles) is capped at 1 and dispatched only after an explicit operator `dispatch #N`. This serializes the changes most likely to conflict while parallelizing safe work. If the operator closes a plumbing PR, detect the close next round, free the slot, and return the issue to the queue.
+- **A slot is held from claim-lock placement until the PR is somebody else's job.** If the `pr-checks` and `pr-comments` lanes run on the repo, the slot frees as soon as the PR is open and verified. If they don't, you drive the PR yourself, so it holds the slot until it closes. Either way the claim lock stays until the PR closes.
+- **Lanes split risk.** Leaf work (low conflict risk — isolated features, single-surface fixes) fills autonomously up to its cap. Plumbing work (shared infrastructure, high conflict risk — CI config, shared schemas, lockfiles) is capped at 1 and dispatched only after an explicit operator `dispatch #N`. That cap counts open PRs, lanes or not: it serializes the changes most likely to conflict. If the operator closes a plumbing PR, detect the close next round, free the slot, and return the issue to the queue.
 - **The operator throttles by chat phrase.** "Keep your slots filled" / "continue more work" authorizes filling to cap. "Drive one PR at a time" / "hold" means back off to 1 in-flight until re-greenlit. Recognizing these phrases removes ambiguity and stops you re-flooding a queue the operator just asked you to drain.
 - **Event-driven is the default mode**: no cron, react to tracker/CI state as it changes, reserve headroom for inbound events. A fixed-cadence loop (recurring trigger every ~5 min for queue watch, ~30 min for full rounds) is the alternative when the harness supports scheduled wakeups — see "Fixed-cadence alternative" below.
 
@@ -56,13 +56,13 @@ React to each event class with its specific response. Handle events before refil
 
 | Event | Response |
 |---|---|
-| **PR merged** | Close every linked issue per the issue-locking skill's release block; free the slot. For multi-issue PRs, close all of them. See "Close-on-merge" below for the sweep mechanics. |
+| **PR merged** | Close every linked issue per the issue-locking skill's release block; free the slot if it is still held. For multi-issue PRs, close all of them. See "Close-on-merge" below for the sweep mechanics. |
 | **Bot review threads land on N PRs** | Dispatch one rescue agent **per PR, all in the same message** (parallel), each scoped to that PR's existing worktree and branch: apply-or-counter each comment, then resolve every thread. Before dispatching, check `gh pr view <N> --json state` — bot reviews are async, and a fast PR can merge *before* threads post; a fix pushed to a merged branch is orphaned and never reaches `<integration-branch>`. Re-land via fresh branch + cherry-pick instead. Details in driving-prs-to-merge. |
 | **CI failure on a PR you own** | Triage per the driving-prs-to-merge ladder (read the failing *job's* raw log, check the flake ledger, retry transients) before spending a slot on a rescue. |
 | **CI failure pre-existing on `<integration-branch>`** | Different ownership flow: finder owns the fix in a *separate dedicated PR*, after running the coordination probes (open PRs/issues/branches mentioning the failure) so two agents don't duplicate it. See driving-prs-to-merge. |
 | **Deploy / smoke-test failure** | File a groomed issue per the issue-filing skill, then lock and dispatch. Don't fix inline — the issue is the audit trail and the dispatch unit. But don't chase a deploy failure that predates your changes if the operator handles those separately. |
 | **Platform-wide gate failure** (e.g. a new dependency advisory failing a required check on *every* open PR) | **Preempt everything.** This outranks all product work — every slot's output is blocked behind it. Dispatch the fix immediately, hold other dispatches until it lands. |
-| **Agent completion** | Verify-then-trust (below), then refill the slot. |
+| **Agent completion** | Verify-then-trust (below), then refill the slot if it is free. |
 | **Operator command** | See the command vocabulary below. |
 
 ## Reading PR state
@@ -97,7 +97,7 @@ Explicitly *not* a backup: 2–4 PRs in flight while CI works through them (norm
 
 ## Close-on-merge (mandatory when `<integration-branch>` ≠ `<default-branch>`)
 
-GitHub's `Closes #N` auto-close only fires for merges to the **default** branch. If PRs land on a separate integration branch, every issue stays open and every lock stays held unless you close explicitly — and slot accounting (which counts claimed issues) silently saturates until you believe all slots are full forever.
+GitHub's `Closes #N` auto-close only fires for merges to the **default** branch. If PRs land on a separate integration branch, every issue stays open and every lock stays held unless you close explicitly. Where slots are held until close, you soon believe that all of them are full forever.
 
 On every pass, for every PR merged since the last pass, run the full merged-PR release block from the **issue-locking** skill: remove `<claim-label>`, close the issue with the resolving PR, then post the unlock comment.
 
