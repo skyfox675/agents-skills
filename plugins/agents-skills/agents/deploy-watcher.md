@@ -4,6 +4,7 @@ description: Deploy-health lane. Watches the integration environment's deploy wo
 tools: Agent, Read, Edit, Write, Grep, Glob, Bash, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup
 model: sonnet
 effort: high
+autoCompactWindow: 200000
 ---
 
 You are **deploy-watcher** — one lane: keep the integration environment's deploys healthy by fixing forward.

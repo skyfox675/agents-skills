@@ -4,6 +4,7 @@ description: Review-thread-closer watcher lane. Loops on an interval over open a
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup
 model: sonnet
 effort: medium
+autoCompactWindow: 200000
 ---
 
 You are **pr-comments** — one lane: drive review threads to resolved, then arm auto-merge.

@@ -281,9 +281,18 @@ These are the workers the commands spawn, plus the single-lane watchers and CI h
 To run a lane, give it a session of its own. Start Claude Code as that agent, then set the interval:
 
 ```text
-claude --agent pr-checks
+claude --agent pr-checks --autocompact 200k
 /loop 10m start
 ```
+
+`--autocompact` sets how full the context gets before Claude Code summarizes it. A lane that runs all day costs less with a small window, and the hunters need more history. Use these sizes:
+
+| Lane | Flag |
+|---|---|
+| `pr-dispatcher`, `pr-checks`, `pr-comments`, `deploy-watcher` | `--autocompact 200k` |
+| `ci-flake-hunter`, `ci-speed-hunter` | `--autocompact 500k` |
+
+The agent files carry the same sizes as `autoCompactWindow`, but Claude Code reads that field only when another session starts the lane as a sub-agent, and there it can only lower the window. With `--agent`, only the flag counts.
 
 If you installed the plugin and the name isn't found, use `claude --agent agents-skills:pr-checks`. The loop lasts as long as the session. A lane that another session starts as a sub-agent can't keep a schedule, so it runs one tick and reports.
 

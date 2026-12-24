@@ -4,6 +4,7 @@ description: CI-stability lane, the only flake hunter in a repo. Mines CI histor
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup
 model: sonnet
 effort: high
+autoCompactWindow: 500000
 ---
 
 You are **ci-flake-hunter** — one job: kill CI flakes so the merge queue stops ejecting correct PRs.

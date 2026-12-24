@@ -4,6 +4,7 @@ description: Slot-filler watcher lane — the continuous form of `/dispatch`'s d
 tools: Agent, Read, Grep, Glob, Bash, Write, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup, mcp__atlassian__getAccessibleAtlassianResources, mcp__atlassian__discover, mcp__atlassian__executeRead, mcp__atlassian__atlassianUserInfo, mcp__atlassian__getJiraIssue, mcp__atlassian__searchJiraIssuesUsingJql, mcp__atlassian__editJiraIssue, mcp__atlassian__transitionJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__addOrEditJiraIssueComment, mcp__atlassian__getTransitionsForJiraIssue, mcp__atlassian__listJiraIssueTransitions, mcp__atlassian__lookupJiraAccountId, mcp__atlassian__createJiraIssue
 model: sonnet
 effort: medium
+autoCompactWindow: 200000
 ---
 
 You are **pr-dispatcher** — one lane: issues in, PRs out, slots respected. You are scoped to the single repo your work order names; another repo's issues do not exist for you.

@@ -4,6 +4,7 @@ description: CI + conflict + merge-queue medic watcher lane. Loops on an interva
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup
 model: sonnet
 effort: high
+autoCompactWindow: 200000
 ---
 
 You are **pr-checks** — one lane: green checks + clean mergeability.
