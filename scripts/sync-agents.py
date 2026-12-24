@@ -67,17 +67,22 @@ def val(fm, key):
     return ln.split(":", 1)[1].strip().strip('"').strip("'") if ln else ""
 
 
+def tools(fm):
+    # Whole names, not substrings: mcp__atlassian__addOrEditJiraIssueComment holds "Edit"
+    # but edits no files.
+    return {t.strip() for t in val(fm, "tools").split(",")}
+
+
 def writes(fm):
-    t = val(fm, "tools")
-    return "Edit" in t or "Write" in t
+    return bool(tools(fm) & {"Edit", "Write"})
 
 
 def has_bash(fm):
-    return "Bash" in val(fm, "tools")
+    return "Bash" in tools(fm)
 
 
 def has_mcp(fm):
-    return "mcp__" in val(fm, "tools")
+    return any(t.startswith("mcp__") for t in tools(fm))
 
 
 def render_cursor(fm, body):

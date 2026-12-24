@@ -66,6 +66,18 @@ class AgentTools(unittest.TestCase):
         if "/loop" in fields["description"]:
             self.assertEqual(SCHEDULING - set(tools), set())
 
+    @for_each_agent
+    def test_generated_copies_grant_no_more_than_the_source(self, name, fields, tools, body):
+        edits_files = bool({"Edit", "Write"} & set(tools))
+        kiro = re.search(r"^tools: (.*)$", read(os.path.join(ROOT, ".kiro", "agents", name + ".md")), re.M)
+        self.assertEqual('"write"' in kiro.group(1), edits_files, "Kiro write category")
+        self.assertEqual('"shell"' in kiro.group(1), "Bash" in tools, "Kiro shell category")
+        opencode = read(os.path.join(ROOT, ".opencode", "agents", name + ".md")).split("\n---\n")[0]
+        self.assertEqual("edit: deny" in opencode, not edits_files, "OpenCode edit permission")
+        if edits_files:
+            cursor = read(os.path.join(ROOT, ".cursor", "agents", name + ".md"))
+            self.assertIn("readonly: false", cursor.split("\n---\n")[0])
+
 
 if __name__ == "__main__":
     unittest.main()
