@@ -301,6 +301,8 @@ To change an interval, edit `initialPrompt` in the agent's file. Don't type a se
 
 **If you installed the plugin,** use the full name and start the loop yourself, because Claude Code ignores `initialPrompt` in a plugin's agents: run `claude --agent agents-skills:pr-checks --autocompact 200k`, then type `/loop 5m start`.
 
+**Session titles.** The PR lanes, `ci-speed-hunter`, `ci-flake-hunter` and `branch-ff` title their session after the lane and the repo, such as `🔄 PR-Checks: library`. To use a name of your own, start the lane with `-n "my name"`.
+
 **Memory.** Every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer` and `reviewer`, keeps notes between sessions in `.claude/agent-memory/<agent>/` of the repo they run in. Commit that folder to share the notes with your team, or add it to `.gitignore`. In a public repo, ignore it.
 
 **Guard hook.** [`.claude/hooks/agent-guard.py`](.claude/hooks/agent-guard.py) checks each command of the agents below before it runs, and blocks the ones their instructions already forbid. It catches slips and is not a sandbox, so keep your branch protection and permission rules.
@@ -314,7 +316,7 @@ To change an interval, edit `initialPrompt` in the agent's file. Don't type a se
 | `reviewer` | approving a PR, commits, pushes, and writes outside its own notes |
 | `diagnostician` | AWS calls that change something or read a secret, commits, pushes, new PRs |
 
-The hook needs `python3`. It comes with the plugin, and with the `.claude/` folder if you copy that into a project, where it runs once you have trusted the folder. If you copy agents to `~/.claude/agents/` instead, copy the script to `~/.claude/hooks/` and change the path in each agent's `hooks` field.
+The guard and the session titles are hooks and need `python3`. They come with the plugin, and with the `.claude/` folder if you copy that into a project, where they run once you have trusted the folder. If you copy agents to `~/.claude/agents/` instead, copy the scripts to `~/.claude/hooks/` and change the paths in each agent's `hooks` field.
 
 | Agent | Tier | Backs | What it does |
 |---|---|---|---|

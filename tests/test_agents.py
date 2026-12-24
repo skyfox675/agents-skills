@@ -112,9 +112,7 @@ class AgentTools(unittest.TestCase):
 
     @for_each_agent
     def test_guard_is_wired_for_the_agents_it_has_rules_for(self, name, fields, tools, body):
-        self.assertEqual("hooks" in fields, name in guard.GUARDED)
-        if "hooks" in fields:
-            self.assertIn(".claude/hooks/agent-guard.py", source(name))
+        self.assertEqual(".claude/hooks/agent-guard.py" in source(name), name in guard.GUARDED)
 
     @for_each_agent
     def test_can_load_the_skills_it_names(self, name, fields, tools, body):

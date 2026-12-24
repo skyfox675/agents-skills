@@ -11,6 +11,12 @@ color: red
 skills:
   - ci-flake-hunting
 hooks:
+  SessionStart:
+    - matcher: "startup|resume|fork"
+      hooks:
+        - type: command
+          command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/session-title.py"; [ -f "$f" ] || { echo "$f is missing" >&2; exit 1; }; python3 "$f"'
+          timeout: 10
   PreToolUse:
     - matcher: "Bash"
       hooks:

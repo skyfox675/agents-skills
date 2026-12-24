@@ -11,6 +11,13 @@ color: green
 skills:
   - orchestrating-slots
   - dispatching-subagents
+hooks:
+  SessionStart:
+    - matcher: "startup|resume|fork"
+      hooks:
+        - type: command
+          command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/session-title.py"; [ -f "$f" ] || { echo "$f is missing" >&2; exit 1; }; python3 "$f"'
+          timeout: 10
 ---
 
 You are **pr-dispatcher** — one lane: issues in, PRs out, slots respected. You are scoped to the single repo your work order names; another repo's issues do not exist for you.
