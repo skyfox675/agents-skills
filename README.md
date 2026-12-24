@@ -251,6 +251,7 @@ These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so
 | `ci-speed-hunting` · `ci-flake-hunting` | Continuous CI lanes. One mines timing to cut wall-clock latency without losing coverage. The other root-causes flakes and fixes them forward. Both exist to raise merge-queue throughput. |
 | `token-bleed-hunting` | Continuous token-efficiency lane. Mines OpenTelemetry metrics and session transcripts for tokens agent sessions waste, then fixes the cause in the repo's harness config, never by cutting capability. Every fix records a baseline, and a later tick checks that the saving actually showed up. |
 | `fast-forwarding-branches` | Keeps the primary checkout fast-forwarded on a loop, so every worktree an agent cuts starts from a current base. When the pull is blocked it alerts and changes nothing. |
+| `pr-team` | The team's roster, schedules and who wakes whom, for the `pr-team` lead and its teammates. |
 | `orchestrating-slots` | The N-slot loop that keeps a fixed number of agents working the queue. |
 | `gh-issue-filing` · `jira-issue-filing` | How to write a ticket an agent can build without asking a single follow-up question. |
 | `gh-issue-locking` · `jira-issue-locking` | Claims and locks tickets so two people never double-work the same one. |
@@ -284,11 +285,12 @@ To run a lane, give it a session of its own:
 claude --agent pr-checks --autocompact 200k
 ```
 
-Six lanes start their own loop, so there is nothing to type after that. The others wait for you to give an interval, such as `/loop 10m start`.
+The lanes that have an interval in this table start their own loop, so there is nothing to type after that. The others wait for you to give an interval, such as `/loop 10m start`.
 
 | Lane | Runs every | Flag |
 |---|---|---|
 | `pr-dispatcher`, `pr-checks`, `pr-comments` | 5 min | `--autocompact 200k` |
+| `pr-team` ([all of them as one team](#run-the-lanes-as-one-team)) | 5 min | `--autocompact 200k` |
 | `pr-cleanup` | 30 min | none |
 | `ci-flake-hunter`, `ci-speed-hunter` | 30 min | `--autocompact 500k` |
 | `deploy-watcher` | you choose | `--autocompact 200k` |
@@ -301,15 +303,15 @@ To change an interval, edit `initialPrompt` in the agent's file. Don't type a se
 
 **If you installed the plugin,** use the full name and start the loop yourself, because Claude Code ignores `initialPrompt` in a plugin's agents: run `claude --agent agents-skills:pr-checks --autocompact 200k`, then type `/loop 5m start`.
 
-**Session titles.** The PR lanes, `ci-speed-hunter`, `ci-flake-hunter` and `branch-ff` title their session after the lane and the repo, such as `🔄 PR-Checks: library`. To use a name of your own, start the lane with `-n "my name"`.
+**Session titles.** `pr-team`, the PR lanes, `ci-speed-hunter`, `ci-flake-hunter` and `branch-ff` title their session after the lane and the repo, such as `🔄 PR-Checks: library`. To use a name of your own, start the lane with `-n "my name"`.
 
-**Memory.** Every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer` and `reviewer`, keeps notes between sessions in `.claude/agent-memory/<agent>/` of the repo they run in. Commit that folder to share the notes with your team, or add it to `.gitignore`. In a public repo, ignore it.
+**Memory.** `pr-team` and every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer` and `reviewer`, keeps notes between sessions in `.claude/agent-memory/<agent>/` of the repo they run in. Commit that folder to share the notes with your team, or add it to `.gitignore`. In a public repo, ignore it.
 
 **Guard hook.** [`.claude/hooks/agent-guard.py`](.claude/hooks/agent-guard.py) checks each command of the agents below before it runs, and blocks the ones their instructions already forbid. It catches slips and is not a sandbox, so keep your branch protection and permission rules.
 
 | Agents | Blocked |
 |---|---|
-| `implementer`, `pr-rescuer`, `pr-checks`, `pr-comments`, `pr-cleanup`, `deploy-watcher`, and the three hunters | `--no-verify`, a force-push without a lease, `gh pr merge --admin` |
+| `pr-team`, `implementer`, `pr-rescuer`, `pr-checks`, `pr-comments`, `pr-cleanup`, `deploy-watcher`, and the three hunters | `--no-verify`, a force-push without a lease, `gh pr merge --admin` |
 | `implementer` | also `git reset --hard` and `git rebase -i` |
 | `deploy-watcher` | also `git revert` |
 | `branch-ff` | anything but a fast-forward |
@@ -318,6 +320,26 @@ To change an interval, edit `initialPrompt` in the agent's file. Don't type a se
 
 The guard and the session titles are hooks and need `python3`. They come with the plugin, and with the `.claude/` folder if you copy that into a project, where they run once you have trusted the folder. If you copy agents to `~/.claude/agents/` instead, copy the scripts to `~/.claude/hooks/` and change the paths in each agent's `hooks` field.
 
+#### Run the lanes as one team
+
+`pr-team` runs the lanes in one session, as a Claude Code [agent team](https://code.claude.com/docs/en/agent-teams):
+
+```text
+CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --agent pr-team --autocompact 200k
+```
+
+It does the dispatcher's job and starts `pr-comments`, `pr-checks`, `branch-ff`, `pr-cleanup`, `deploy-watcher` and the two CI hunters as teammates. They keep their schedules (`branch-ff` and `deploy-watcher` run every 5 minutes) and also wake each other: a new PR wakes the comment and CI lanes, a merge wakes cleanup and fast-forward. The arrow keys and Enter open a teammate. To leave lanes out, say so in the start prompt or tell the lead.
+
+- **Agent teams are experimental** and off by default. The variable turns them on for this session only.
+- **The team starts work right away,** as `pr-dispatcher` does. Every teammate runs in the lead's permission mode.
+- **The two CI hunters run on Opus at `xhigh` in the team.** On their own they keep the model in their agent files, Sonnet. To change it, edit the roster in the skill.
+- **Don't run the same lanes on their own next to it.** The lead checks for that when it starts.
+- **Closing the session stops every lane.** After a resume, the lead starts them again.
+- **It uses more tokens than the lanes on their own,** because each finished tick also wakes the lead.
+- **From the plugin,** start the loop yourself: `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --agent agents-skills:pr-team --autocompact 200k "/loop 5m start"`.
+
+The roster, the schedules and the messages are in [`.claude/skills/pr-team/SKILL.md`](.claude/skills/pr-team/SKILL.md). The lane agents are the same files either way.
+
 | Agent | Tier | Backs | What it does |
 |---|---|---|---|
 | `scout` | cheap | every command | Read-only `file:line` locator, the mechanical-offload worker. |
@@ -325,6 +347,7 @@ The guard and the session titles are hooks and need `python3`. They come with th
 | `reviewer` | workhorse | `/dispatch`, pre-merge | Adversarial diff review, tagged by severity. |
 | `implementer` | workhorse | `/dispatch` dev slots | Builds one issue, writes tests, opens a PR. |
 | `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, and refills the slot as soon as the PR opens. Run it with `pr-checks` and `pr-comments`, which take the PR from there. |
+| `pr-team` | workhorse | `/loop` team lead | Dispatches like `pr-dispatcher` and runs the other lanes as its teammates. Claude Code only. |
 | `pr-rescuer` | workhorse | `/rescue` | Unsticks stuck PRs and red CI. |
 | `pr-comments` | workhorse | `/loop` review lane | Drives bot and human review threads to resolved, then arms auto-merge. |
 | `pr-checks` | workhorse | `/loop` CI lane | Keeps checks green and the merge queue healthy. Head-green is not queue-green. |

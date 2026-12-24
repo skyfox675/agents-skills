@@ -18,7 +18,7 @@ import signal
 import sys
 
 PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup", "deploy-watcher",
-           "ci-flake-hunter", "ci-speed-hunter", "token-bleed-hunter"}
+           "ci-flake-hunter", "ci-speed-hunter", "token-bleed-hunter", "pr-team"}
 READERS = {"reviewer", "diagnostician"}
 GUARDED = PUSHERS | READERS | {"branch-ff"}
 
@@ -268,6 +268,23 @@ def problem(agent, tool, tool_input):
     return None
 
 
+def agent_of(call):
+    """Name the agent that makes this call. For a teammate, `agent_type` is the name its lead gave
+    it, so look up its agent in the file that Claude Code keeps for the team."""
+    name = call.get("agent_type") or ""
+    if call.get("agent_id"):
+        home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+        team = "session-" + (call.get("session_id") or "")[:8]
+        try:
+            with open(os.path.join(home, "teams", team, "config.json"), encoding="utf-8") as file:
+                for member in json.load(file)["members"]:
+                    if member["name"] == name:
+                        return member.get("agentType") or name
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass  # no team, or a file we can't read: go by the name
+    return name
+
+
 def give_up(*_):
     raise TimeoutError
 
@@ -276,7 +293,7 @@ def main():
     prefix = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
         call = json.load(sys.stdin)
-        agent, tool, tool_input = call.get("agent_type") or "", call["tool_name"], call["tool_input"]
+        agent, tool, tool_input = agent_of(call), call["tool_name"], call["tool_input"]
     except (ValueError, KeyError, AttributeError):
         print("agent-guard: can't read the hook input, so nothing was checked", file=sys.stderr)
         return 1

@@ -126,6 +126,8 @@ See `writing-specs`, and `spelunking-specs` for getting specs out of existing co
 
 **Tick.** One firing of a loop. Ticks are idempotent by design, so a tick that finds nothing to do costs a second and is still worth running. Never skip one because it "probably already ran".
 
+**Team.** Several lanes in one Claude Code session: `pr-team` leads and dispatches, the other lanes are its **teammates**. A teammate keeps its own schedule and can message the others. A sub-agent can do neither: it does one job and reports back.
+
 **Primary checkout.** The original clone. Agents work in **worktrees** cut from it, which is why the primary should normally be clean, and why a blocked fast-forward there is treated as an anomaly worth alerting on rather than something to stash away.
 
 **Singleton.** A lane with exactly one agent in it. Two of the same hunter collide on the same files and duplicate the same expensive work.

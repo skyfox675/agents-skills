@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -214,6 +215,38 @@ class AgentGuard(unittest.TestCase):
             call = {"agent_type": agent, "tool_name": "Bash", "tool_input": {"command": "git push --force"}}
             done = subprocess.run(["sh", "-c", command], input=json.dumps(call), text=True, env=env, capture_output=True)
             self.assertEqual(done.returncode, code, (agent, done.stderr))
+
+    def test_teammates(self):
+        """A teammate's call names the teammate. The team's file says which agent that is."""
+        with open(os.path.join(ROOT, ".claude", "hooks", "hooks.json")) as file:
+            from_plugin = ["sh", "-c", json.load(file)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]]
+        from_repo = [sys.executable, SCRIPT]
+        members = [{"name": "team-lead", "agentType": "team-lead"}, {"name": "ci", "agentType": "pr-checks"},
+                   {"name": "pr-checks", "agentType": "agents-skills:pr-checks"}, {"name": "helper"}]
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, CLAUDE_CONFIG_DIR=home, CLAUDE_PLUGIN_ROOT=os.path.join(ROOT, "plugins", "agents-skills"))
+
+            def code(command, name, session="0a1b2c3d-1111"):
+                call = {"agent_type": name, "agent_id": "a%s-1" % name, "session_id": session,
+                        "tool_name": "Bash", "tool_input": {"command": "git push --force"}}
+                return subprocess.run(command, input=json.dumps(call), text=True, env=env, capture_output=True).returncode
+
+            self.assertEqual(code(from_repo, "pr-checks"), 2, "no team file: go by the name")
+            self.assertEqual(code(from_plugin, "pr-checks"), 0, "no team: somebody else's agent")
+            team = os.path.join(home, "teams", "session-0a1b2c3d")
+            os.makedirs(team)
+            for text in ("", "[]", '{"members": [{}]}', '{"members": null}'):
+                with open(os.path.join(team, "config.json"), "w") as file:
+                    file.write(text)
+                self.assertEqual(code(from_repo, "pr-checks"), 2, "can't read the team file: go by the name")
+            with open(os.path.join(team, "config.json"), "w") as file:
+                json.dump({"members": members}, file)
+            self.assertEqual(code(from_repo, "ci"), 2)
+            self.assertEqual(code(from_plugin, "pr-checks"), 2)
+            self.assertEqual(code(from_plugin, "ci"), 0, "not this plugin's agent")
+            self.assertEqual(code(from_plugin, "pr-checks", "ffffffff-1111"), 0, "another session's team")
+            for name in ("helper", "stranger"):
+                self.assertEqual((code(from_repo, name), code(from_plugin, name)), (0, 0), name)
 
 
 if __name__ == "__main__":

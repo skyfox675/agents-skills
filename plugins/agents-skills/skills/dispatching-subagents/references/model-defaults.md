@@ -34,7 +34,7 @@ Each agent file sets its own `effort`. An operator's chat instruction or an `age
 | Effort | Agents | Why |
 |---|---|---|
 | **low** | `scout`, `builder` | a lookup or a small edit; there is little to work out |
-| **medium** | `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `ci-speed-hunter`, `token-bleed-hunter`, `branch-ff`, `verifier`, `spelunker`, `design-mapper` | follows a written procedure, with some judgement on each item |
+| **medium** | `pr-dispatcher`, `pr-team`, `pr-comments`, `pr-cleanup`, `ci-speed-hunter`, `token-bleed-hunter`, `branch-ff`, `verifier`, `spelunker`, `design-mapper` | follows a written procedure, with some judgement on each item |
 | **high** | `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `ci-flake-hunter`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
 
 Claude Code reads `effort` from the agent file. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. The other tools document no effort field for agents, so theirs run at the tool's default.

@@ -143,5 +143,59 @@ class AgentTools(unittest.TestCase):
             self.assertIn("readonly: false", cursor.split("\n---\n")[0])
 
 
+class Team(unittest.TestCase):
+    """The pr-team lead starts the other lanes as teammates, so its skill has to match their files."""
+
+    def setUp(self):
+        self.skill = read(os.path.join(ROOT, ".claude", "skills", "pr-team", "SKILL.md"))
+        self.roster = dict(re.findall(r"^\| `([a-z-]+)` \| `([-0-9/*, ]+)` \|", self.skill, re.M))
+
+    def test_lead_keeps_the_dispatcher_rules(self):
+        """The lead does the pr-dispatcher lane's job. Change a rule in one file, change it in both."""
+        def rules(name):
+            return [line for line in read(os.path.join(AGENTS, name + ".md")).split("\n") if line.startswith("- **")]
+        own = {"- **End:**", "- **Memory folder**"}
+        shared = [rule for rule in rules("pr-dispatcher") if not rule.startswith(tuple(own))]
+        self.assertGreater(len(shared), 5)
+        self.assertEqual([rule for rule in shared if rule not in rules("pr-team")], [])
+
+    def test_lanes_can_be_teammates(self):
+        self.assertEqual(len(self.roster), 7)
+        for lane in self.roster:
+            fields, _ = frontmatter(quote_description(read(os.path.join(AGENTS, lane + ".md"))))
+            tools = {tool.strip() for tool in fields["tools"].split(",")}
+            self.assertEqual({"Skill", "Read", "CronCreate", "CronList"} - tools, set(), lane)
+            self.assertIn(lane, guard.GUARDED)
+
+    def test_schedules(self):
+        """A lane that has its own interval keeps it in the team, and no two lanes share a minute."""
+        def minutes(cron):
+            found = set()
+            for part in cron.split()[0].split(","):
+                span, _, step = part.partition("/")
+                first, _, last = span.replace("*", "0-59").partition("-")
+                found |= set(range(int(first), int(last or first) + 1, int(step or 1)))
+            return sorted(found)
+        taken = [minute for cron in self.roster.values() for minute in minutes(cron)]
+        self.assertEqual(sorted(taken), sorted(set(taken)))
+        for lane, cron in self.roster.items():
+            prompt = re.search(r'^initialPrompt: "/loop (\d+)m start"$', source(lane), re.M)
+            if prompt:
+                self.assertEqual(len(minutes(cron)), 60 // int(prompt.group(1)), lane)
+
+    def test_only_the_hunters_run_on_the_premium_tier(self):
+        rows = re.findall(r"^\| `([a-z-]+)` \| `[-0-9/*, ]+` \| (.*?) \|", self.skill, re.M)
+        premium = {"ci-flake-hunter": "`opus`, `xhigh`", "ci-speed-hunter": "`opus`, `xhigh`"}
+        self.assertEqual(dict(rows), {lane: premium.get(lane, "its own") for lane in self.roster})
+
+    def test_messages_go_to_members_of_the_team(self):
+        members = set(self.roster) | {"team-lead"}
+        rows = re.findall(r"^\| (`.*) \| .* \| (`.*) \| `.*` \|$", self.skill.split("## Who wakes whom")[1], re.M)
+        self.assertGreater(len(rows), 8)
+        for row in rows:
+            for lanes in row:
+                self.assertEqual(set(re.findall(r"`([a-z-]+)`", lanes)) - members, set())
+
+
 if __name__ == "__main__":
     unittest.main()

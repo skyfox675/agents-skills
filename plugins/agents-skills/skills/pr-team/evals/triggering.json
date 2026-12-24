@@ -1,0 +1,13 @@
+[
+  {"query": "Start the whole PR team on this repo.", "should_trigger": true, "expected": "pr-team", "note": "Named invocation."},
+  {"query": "Run the dispatcher, the comment watcher, CI, cleanup and the hunters together as an agent team.", "should_trigger": true, "expected": "pr-team", "note": "Lists the lanes instead of naming the skill."},
+  {"query": "You are the pr-checks teammate of a running team, not a sub-agent. The lead is team-lead.", "should_trigger": true, "expected": "pr-team", "note": "The start prompt a teammate gets."},
+  {"query": "I closed the team's session and resumed it, and now none of the lanes answer.", "should_trigger": true, "expected": "pr-team", "note": "Teammates don't survive a resume. The lead starts them again."},
+  {"query": "Shut the PR team down but leave the open PRs alone.", "should_trigger": true, "expected": "pr-team", "note": "Stopping the team."},
+  {"query": "The lanes should wake each other instead of waiting five minutes. Can they run as one team?", "should_trigger": true, "expected": "pr-team", "note": "Describes the point of the team without naming it."},
+
+  {"query": "Start the pr-checks lane on a loop.", "should_trigger": false, "expected": "pr-checks", "note": "One lane on its own."},
+  {"query": "Fill four slots from the backlog and drive the PRs to merge.", "should_trigger": false, "expected": "orchestrating-slots", "note": "Slot orchestration in one session, without the lanes."},
+  {"query": "Send an agent at issue #216.", "should_trigger": false, "expected": "dispatching-subagents", "note": "A single dispatch."},
+  {"query": "Tidy up after the merges from last night.", "should_trigger": false, "expected": "pr-cleanup", "note": "One lane's job."}
+]

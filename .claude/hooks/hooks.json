@@ -1,5 +1,5 @@
 {
-  "description": "For the plugin only. Claude Code ignores hooks in a plugin agent's frontmatter, so the plugin wires agent-guard.py and session-title.py here. Sessions and calls that don't come from one of this plugin's agents stop at the case statement.",
+  "description": "For the plugin only. Claude Code ignores hooks in a plugin agent's frontmatter, so the plugin wires agent-guard.py and session-title.py here. Sessions and calls that don't come from one of this plugin's agents stop at the case statement. A teammate's calls carry only its name, so for those the statement checks whether a running team has one of these agents.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); case \"$input\" in *agents-skills:*) printf '%s' \"$input\" | python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-guard.py\" agents-skills: ;; esac",
+            "command": "input=$(cat); case \"$input\" in *agents-skills:*) ;; *'\"agent_id\"'*) grep -qs agents-skills: \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}\"/teams/session-*/config.json || exit 0 ;; *) exit 0 ;; esac; printf '%s' \"$input\" | python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-guard.py\" agents-skills:",
             "timeout": 10
           }
         ]
