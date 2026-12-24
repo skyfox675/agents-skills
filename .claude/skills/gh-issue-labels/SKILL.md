@@ -141,7 +141,7 @@ tends to ship subtle bugs. A cheap-tier label on an issue would invite exactly t
 rework. The cheap model remains a *tool-task* choice the orchestrator makes for
 mechanical sub-steps, never an escalation/de-escalation knob on issues.
 
-For maximum token savings, `<cheap-model>` is each platform's **cheapest native model** (`haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see `MODEL-DEFAULTS.md`), and mechanical sub-steps run as a **cheap-tier subagent** that returns a distilled, caveman answer rather than spending the orchestrator's context (see the dispatching-subagents skill).
+For maximum token savings, `<cheap-model>` is each platform's **cheapest native model** (`haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see `references/model-defaults.md` in the `dispatching-subagents` skill), and a mechanical sub-step with bulky output runs as a **cheap-tier subagent** that returns a distilled, caveman answer (see the dispatching-subagents skill). The orchestrator runs one-line commands itself.
 
 ## Effort labels
 
@@ -289,8 +289,8 @@ value, the project's CLAUDE.md wins.
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
+This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
 
 Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
-Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
+What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.

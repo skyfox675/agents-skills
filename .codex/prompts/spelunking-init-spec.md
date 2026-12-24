@@ -5,7 +5,7 @@ argument-hint: "[path | domain ...] [model:sonnet|opus|fable] [effort:low|medium
 
 # /spelunking-init-spec — map the codebase into living specs
 
-> Operate in caveman mode (load the `caveman` skill) — a deep-dive spawns many agents over a large repo. Keep IDs, `file:line`, markup, and front matter byte-exact; the spec prose is the exception (humanizer — see the spelunking-specs skill).
+> Operate in caveman mode (load the `caveman` skill) — a deep-dive spawns many agents over a large repo. Keep IDs, `file:line`, markup, and front matter byte-exact; the spec prose is the exception (humanizer — see the spelunking-specs skill). Write the final report to the operator in plain, short sentences.
 
 Arguments: `$ARGUMENTS`
 

@@ -6,14 +6,14 @@ agent: agent
 
 # /jira-issue-recon — technically scope, size, and de-risk groomed issues
 
-> Operate in caveman mode (load the `caveman` skill) — recon fans out and tokens compound. Keep Atlassian-MCP calls, JQL, labels/fields, `file:line` refs, and the `TECH-RECON` contract line byte-exact; the findings comment is the exception (humanizer — see below).
+> Operate in caveman mode (load the `caveman` skill) — recon fans out and tokens compound. Keep Atlassian-MCP calls, JQL, labels/fields, `file:line` refs, and the `TECH-RECON` contract line byte-exact; the findings comment is the exception (humanizer — see below). Write the final report to the operator in plain, short sentences.
 
 Arguments: `${input:args}`
 
 Parse them as:
 
 - One or more **issue keys** (e.g. `PROJ-412`). Each is a separately groomed, stakeholder-accepted issue that the dev team has not yet technically reviewed or sized. A lead may drop several at once.
-- Optional `model:<tier>` and `effort:<level>` tokens, anywhere — these pin the **recon agent's** tier (default `sonnet`; escalate to `opus` for deep or cross-cutting asks). They are NOT the implementation tier — recon *recommends* that separately in its findings. The cheap tier is never used here (technical judgement on real code needs a capable model; see the technical-recon skill).
+- Optional `model:<tier>` and `effort:<level>` tokens, anywhere — these pin the **recon agent's** tier (default `sonnet`; use `opus` only when the operator asks for it). They are NOT the implementation tier — recon *recommends* that separately in its findings. The cheap tier is never used here (technical judgement on real code needs a capable model; see the technical-recon skill).
 
 Example: `/jira-issue-recon PROJ-412 PROJ-415 PROJ-418 model:opus`
 

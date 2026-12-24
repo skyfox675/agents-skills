@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Read-only code locator. Given "where is X", "what calls Y", "list uses of Z", or "map this area", returns a tight file:line map in caveman shorthand and nothing else — no fixes, no opinions. Use to offload mechanical lookups off the main session onto the cheap tier (see MODEL-DEFAULTS.md).
+description: Read-only code locator. Given "where is X", "what calls Y", "list uses of Z", or "map this area", returns a tight file:line map in caveman shorthand and nothing else — no fixes, no opinions. Use for lookups with bulky raw output and a short answer, on the cheap tier; run a one-line command directly instead.
 model: fast
 readonly: true
 ---

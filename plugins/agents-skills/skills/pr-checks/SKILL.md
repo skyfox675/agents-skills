@@ -32,7 +32,7 @@ A **single-lane, interval-driven loop** — one concern, scanned end-to-end ever
 
 **Find the cause before you edit, make the fix yourself, and use a sub-agent when it pays.** Most fixes here are small: a type error, a mock, a conflict. Make them on the PR branch in its worktree, run `<local-gate>`, push. If your session can start sub-agents, hand a fix over when it is separate and sizeable, such as red checks on two PRs at once. Name the PR, branch, worktree and failing job in the brief, and ask back for the cause, the pushed SHA and the gate result.
 
-- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `MODEL-DEFAULTS.md`).
+- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `references/model-defaults.md` in the `dispatching-subagents` skill).
 - **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate failing code). The `gh` / `gh api graphql` queue commands below you run yourself — they are cheap and you are the brain reading their output.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see `gh-issue-labels` / `jira-issue-fields`).
 

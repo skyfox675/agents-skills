@@ -100,7 +100,7 @@ Poll with `gh pr view <N> --json mergeStateStatus,autoMergeRequest`. Each state 
 
 - **Stale cancelled-run shadow.** GitHub aggregates check results per-*check*, not per-*run*: when run 1 for a SHA was cancelled and run 2 went green, the PR page still shows red. Verify with `gh run list --branch <branch> --workflow=<pr-ci-workflow> --limit 5` — a SUCCESS for the same SHA means the red is cosmetic.
 - **Merge-queue strategy rejection.** With a merge queue enabled, arm auto-merge with **no strategy flag** (`gh pr merge <N> --auto`) — the queue rejects the flag and the enrollment *silently drops*. Diagnose queue boots from the `gh-readonly-queue/<integration-branch>/pr-N` merge-group runs.
-- **Silently-dropped auto-merge.** Admin-merging one PR can clear the flag on others; a transient hitting a merge_group run ejects the PR *and* clears auto-merge. Sweep for CLEAN + `autoMerge=false` and re-arm each pass — idempotent and free.
+- **Silently-dropped auto-merge.** Admin-merging one PR can clear the flag on others; a transient hitting a merge_group run ejects the PR *and* clears auto-merge. Sweep for CLEAN + `autoMerge=false` and re-arm each pass — idempotent and free. Skip a PR still waiting for its review bot; the `pr-comments` lane arms that one.
 - **`gh pr edit` silent no-op.** It can exit 0, print a deprecation warning, and persist nothing. Verify mutations with `gh pr view --json <field>` or use the REST API.
 - **Green-but-stuck with zero queue activity** is almost always unresolved `<bot-reviewer>` threads — check threads first (raw GraphQL; `--json reviewThreads` can return empty), not the queue. See driving-prs-to-merge.
 
@@ -110,7 +110,7 @@ Sub-agents truncate at the final push/PR-open step, drop mandated flags, and occ
 
 1. **PR exists and is open** — `gh pr view <N> --json state,assignees,labels,autoMergeRequest`.
 2. **Assignee is `$ME`** — agents often drop `--assignee` even when the brief asks for it; re-add via API (works even post-merge). Assignee-scoped slot math and rescue scoping silently break without it.
-3. **Required labels present; auto-merge armed** — apply/re-issue if dropped.
+3. **Required labels present; auto-merge armed, or left for the `pr-comments` lane while a review bot is due** — apply/re-issue if dropped.
 4. **Worktree actually clean and pushed** — `git -C <worktree> status` and `git -C <worktree> log origin/<branch>..HEAD` must be empty. The dangerous case: an agent resolves its review threads (PR goes green and enqueues) while its actual fix sits committed-but-unpushed — the queue then merges pre-fix code under falsely-resolved threads. Also note `git push` exit 0 is unreliable under heavy pre-push hooks; trust `git ls-remote origin <branch>` matching local HEAD, not the exit code.
 5. **Diff free of scope creep** — skim the changed-file list against the brief.
 
@@ -259,8 +259,8 @@ Queue: <ready> ready · <blocked> blocked · <needs-input> needs-input
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
+This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
 
 Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
-Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
+What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.

@@ -1,6 +1,6 @@
 # Model defaults
 
-This repo optimizes for **extreme token savings at the highest practical accuracy**. Two levers do the work: every authored skill operates in **caveman** mode (terse working output — see each skill's *Token discipline* section), and model spend is **tiered** — the cheapest capable model for each task, premium reserved only for where a mistake cascades.
+This repo optimizes for **extreme token savings at the highest practical accuracy**. Two levers do the work: every authored skill operates in **caveman** mode between agents and in loop ticks (reports to a person are plain, short sentences — see each skill's *Token discipline* section), and model spend is **tiered** — the cheapest capable model for each task, premium reserved only for where a mistake cascades.
 
 Models change often. Treat the **task → tier** mapping as stable; treat the **tier → model** table as defaults to update per project and platform.
 
@@ -8,7 +8,8 @@ Models change often. Treat the **task → tier** mapping as stable; treat the **
 
 | Task | Tier | Why |
 |---|---|---|
-| Local/mechanical ops — `ls`/`grep`/`git status`, file lookups, listing, log scans, fixed-command-and-parse | **cheap** (via subagent) | a wrong answer is obvious at a glance; never spend a reasoning model on plumbing |
+| Mechanical work with bulky output — log scans, repo-wide searches, long listings, fixed-command-and-parse | **cheap** (via subagent) | a wrong answer is obvious at a glance, and the raw output stays out of the main context |
+| One-line commands with short output — `ls`, `git status`, one narrow `grep` | **the session you are in** | starting a subagent costs more than the output |
 | Dev implementation, issue filing/grooming, technical & spelunking recon, the orchestration loop, verification | **workhorse** | the bulk of real work; a Sonnet-class model handles it |
 | Hard/cross-cutting reasoning the operator explicitly escalates (gnarly recon, a stuck verify, architecture calls) | **premium** (operator-gated) | only when accuracy genuinely needs it; never self-escalated (see the control-field skills) |
 
@@ -24,9 +25,9 @@ Default the loop **and** verification to **workhorse**; escalate to premium only
 
 Reasoning tiers are **Anthropic-first** for consistent behaviour across tools. Codex serves only OpenAI models, so it substitutes the OpenAI model of matching tier (`gpt-6.1-sol` carries a 500K context in Codex, above the ≈200K floor); the **mechanical tier uses each platform's cheapest native model** — Copilot's Raptor Mini, Cursor's free Auto — for maximum savings. There is deliberately **no cheap-tier label**: the cheap model is a tool-task choice the orchestrator makes for mechanical sub-steps, never a knob to force code-writing onto a model that ships subtle bugs (see `gh-issue-labels` / `jira-issue-fields`).
 
-## Offload mechanical work to a cheap-tier subagent
+## Offload bulky mechanical work to a cheap-tier subagent
 
-The orchestrator's context is the expensive one. Don't run `ls`, `grep`, `git status`, file lookups, log triage, or fixed-command-and-parse steps in the premium/workhorse session — **dispatch them to a cheap-tier subagent that returns only the distilled answer** (caveman-compressed), so the main thread spends a fraction of the tokens. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to the cheap tier per the `dispatching-subagents` skill. Reserve the workhorse/premium model for judgement, not plumbing.
+The orchestrator's context is the expensive one, but every subagent starts by loading a context of its own. Offload when the raw output is bulky and the answer is short: log triage, repo-wide searches, long listings, parsing a large command output. **Dispatch that to a cheap-tier subagent that returns only the distilled answer** (caveman-compressed). Run one-line commands with short output, such as `ls` or `git status`, directly. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to the cheap tier per the `dispatching-subagents` skill. Reserve the workhorse/premium model for judgement, not plumbing.
 
 ## Pinning a model per tool
 

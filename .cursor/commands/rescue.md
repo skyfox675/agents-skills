@@ -1,6 +1,6 @@
 # /rescue — unstick a PR or an environment
 
-> Operate in caveman mode (load the `caveman` skill) to conserve tokens. Keep `gh` commands, GraphQL, check/job names, and PR numbers byte-exact; compress only the narration. Any issue you file goes through the `humanizer` skill (see the issue-filing skill).
+> Operate in caveman mode (load the `caveman` skill) to conserve tokens. Keep `gh` commands, GraphQL, check/job names, and PR numbers byte-exact; compress only the narration. Any issue you file goes through the `humanizer` skill (see the issue-filing skill). Write the final report to the operator in plain, short sentences.
 
 Arguments: the text you type after the command
 

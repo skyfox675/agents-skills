@@ -69,4 +69,4 @@ The failing request/response pair (redacted), console errors with timestamps, th
 
 ## Token discipline
 
-Working output in caveman (load the `caveman` skill); the evidence excerpts, request/response slices, and repro steps stay byte-exact (they're the proof). Durable prose written into the issue goes through the `humanizer` skill, per the issue-filing skill.
+Working output in caveman (load the `caveman` skill); the evidence excerpts, request/response slices, and repro steps stay byte-exact (they're the proof). Write the final report to the operator in plain, short sentences. Durable prose written into the issue goes through the `humanizer` skill, per the issue-filing skill.

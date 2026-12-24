@@ -8,7 +8,7 @@ A **public, shareable collection of AI toolchains** — Skills and Agents — me
 
 Because it is public and reusable, every artifact must be **clean of personal and prior-project data**: no employer names, internal URLs, ticket IDs, secrets, private file paths, or learnings that only make sense inside one codebase. Keep learnings *isolated* — phrased generically so they apply anywhere.
 
-**Primary goal: extreme token savings at the highest practical accuracy.** Every authored skill operates in **caveman** mode, and model spend is **tiered** (cheapest capable model per task, mechanical work offloaded to a cheap-tier subagent, premium reserved for operator-gated hard reasoning) — see [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md).
+**Primary goal: extreme token savings at the highest practical accuracy.** Every authored skill operates in **caveman** mode for working output (reports to a person are plain, short sentences), and model spend is **tiered** (cheapest capable model per task, bulky mechanical work offloaded to a cheap-tier subagent, premium reserved for operator-gated hard reasoning) — see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md).
 
 ## Repository layout
 
@@ -47,9 +47,9 @@ Author content once (canonically under `.claude/`) and expose it to the other to
 
 ## Model selection policy
 
-Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md):
+Model spend is **tiered** and Anthropic-first for reasoning — full task→tier matrix + per-platform model IDs in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md):
 
-- **Cheap / mechanical** (`ls`/`grep`/`git status`, lookups, listing, fixed-command runs) — Haiku 4.5 or each platform's cheapest native model (Copilot Raptor Mini, Cursor free Auto), always **offloaded to a cheap-tier subagent** returning a distilled caveman answer — never the main session.
+- **Cheap / mechanical** (log scans, repo-wide searches, long listings, parsing a large command output) — Haiku 4.5 or each platform's cheapest native model (Copilot Raptor Mini, Cursor free Auto), **offloaded to a cheap-tier subagent** returning a distilled caveman answer. Run one-line commands with short output (`ls`, `git status`) directly.
 - **Workhorse (default)** — orchestration loop, verification, dev work, filing/grooming/recon: Sonnet 4.6.
 - **Premium (operator-gated)** — hard cross-cutting reasoning only, never self-escalated: Opus 4.8.
 
@@ -61,4 +61,4 @@ Substitutes are acceptable only if they match context window (≈200K+, or 1M-cl
 - Keep frontmatter `description` action-oriented and specific — tools use it to decide when to trigger.
 - Validate by structure (valid frontmatter, required keys, unique name). A script that ships inside a skill gets tests in `tests/` (`make test`).
 - **Specs have one format:** anything that writes, cites or checks a requirement spec follows the `writing-specs` skill. Don't restate its rules or invent a second format. `figma-specs` snapshots are data and keep their own layout.
-- **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode to conserve tokens across the high-volume loop, but write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.
+- **Token discipline for the orchestration family** (`dispatch`, `rescue`, `gh-issue-*`/`jira-issue-*` commands and their skills): operate in **caveman** mode between agents and in loop ticks to conserve tokens, write the final report to the operator in plain, short sentences, and write the durable prose a human reads — issue/ticket bodies and PR descriptions — through **humanizer** so it doesn't read AI-generated. Under both, machine-precise content (labels/fields, JQL, `gh`/MCP commands, lock markers, the `RECON OK`/`RECON-ERROR` contract, `file:line` refs, code blocks, acceptance-criteria checklists) stays byte-exact.

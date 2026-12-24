@@ -98,6 +98,8 @@ Recon writes specs (under `<specs-dir>`) and reads code; it does **not** modify 
 
 ## Token discipline: caveman working, humanizer for the specs
 
-Recon spawns many agents over a large codebase — operate in **caveman mode** (load the `caveman` skill) for working output (survey notes, the batch coordination, status, the report), keeping machine-precise content byte-exact (IDs, `file:line`, front matter, markup, code blocks).
+Recon spawns many agents over a large codebase — operate in **caveman mode** (load the `caveman` skill) for working output (survey notes, the batch coordination, status), keeping machine-precise content byte-exact (IDs, `file:line`, front matter, markup, code blocks).
 
-But the specs are durable documents the whole team and every future agent will read — their prose is the product. Draft it naturally and run each spec through the `humanizer` skill before writing, so the spec set reads human-authored, not machine-dumped. Leave evidence, IDs, Gherkin keywords and front matter exactly as captured.
+Write the final report to the operator in plain, short sentences.
+
+The specs are durable documents the whole team and every future agent will read — their prose is the product. Draft it naturally and run each spec through the `humanizer` skill before writing, so the spec set reads human-authored, not machine-dumped. Leave evidence, IDs, Gherkin keywords and front matter exactly as captured.

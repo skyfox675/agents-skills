@@ -195,8 +195,8 @@ If any fails, it's not shippable. A re-shard that doesn't reduce max-shard time,
 
 **Others own whether a job passes; you own how fast a passing job runs.** No red is yours, even one that is also slow, because a failure is not a latency problem. If you find one while mining timings, or someone hands you one "because CI is slow", log it, leave it, and point to its lane:
 
-- **A given open PR's failing check** (its gate is red, it has conflicts, it is a deterministic poison pill) → the **`pr-checks`** watcher lane.
-- **merge_group / queue failures and the ejections they cause, post-merge failures on `<integration-branch>`, the recurring flake, transient-infra reds** (mirror/CDN blip, expired token, rate limit, external-service cap) → **`ci-flake-hunting`**.
+- **A given open PR's failing check** (its gate is red, it fails its merge_group run, it was ejected from the queue, it has conflicts) → the **`pr-checks`** watcher lane.
+- **The flake behind repeated queue failures, post-merge failures on `<integration-branch>`, transient-infra reds** (mirror/CDN blip, expired token, rate limit, external-service cap) → **`ci-flake-hunting`**.
 
 Never edit a workflow in a way that changes a job's pass/fail — a too-tight timeout that kills legitimately slow runs, a cancel-concurrency that drops a required check, a path filter that skips a job the diff actually breaks. **If your speed change turns a job red, you caused a regression — revert immediately** (and do not hand the red you created to the flake hunter). The two lanes run in parallel safely only because neither crosses into the other's territory.
 

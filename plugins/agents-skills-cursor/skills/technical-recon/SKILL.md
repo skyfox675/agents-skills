@@ -18,7 +18,7 @@ Define these in the adopting project's CLAUDE.md; the body refers to them by pla
 | Binding | Meaning | Example |
 |---|---|---|
 | `<loe-scale>` | The LoE vocabulary the team estimates in | T-shirt `XS\|S\|M\|L\|XL` (below) |
-| `<recon-model>` | Model tier for recon — a capable one, never the cheap tier | `sonnet` (escalate to `opus` for deep/cross-cutting asks) |
+| `<recon-model>` | Model tier for recon — a capable one, never the cheap tier | `sonnet` (`opus` when the operator asks for it) |
 | `<vetted-state>` | The label/status meaning "dev-vetted, ready to dispatch" | `ready-to-dispatch` |
 | `<needs-input-state>` | "a technical decision must be made before build" | `needs-spec-input` |
 | `<blocked-state>` | "a dependency must land first" | `blocked` |
@@ -120,7 +120,7 @@ Validate the line against what was actually set (`gh issue view <N> --json label
 
 ## Batch fan-out
 
-A lead typically drops several issues at once. Dispatch **one recon agent per issue, in parallel, in a single message** (per the dispatching-subagents skill) — the per-issue sandbox keeps them non-interfering. Run recon on `<recon-model>`, escalating to `opus` for deep or cross-cutting asks. After they return, verify each contract line against the issue, then report one summary table to the lead: id, LoE, confidence, verdict, suggested model/effort, and any splits proposed. Surface the XLs and the blocked/needs-input ones first — those are the lead's decisions to make.
+A lead typically drops several issues at once. Dispatch **one recon agent per issue, in parallel, in a single message** (per the dispatching-subagents skill) — the per-issue sandbox keeps them non-interfering. Run recon on `<recon-model>`, and on `opus` only when the operator asks for it. After they return, verify each contract line against the issue, then report one summary table to the lead: id, LoE, confidence, verdict, suggested model/effort, and any splits proposed. Surface the XLs and the blocked/needs-input ones first — those are the lead's decisions to make.
 
 ## Anti-patterns
 
@@ -134,6 +134,8 @@ A lead typically drops several issues at once. Dispatch **one recon agent per is
 
 ## Token discipline: caveman working, humanizer for the findings
 
-Recon runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for your working output (reasoning, the batch summary table, status) to conserve tokens, keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, `file:line` refs, the `TECH-RECON` contract line, code blocks).
+Recon runs in the same high-volume orchestration loop as the sibling skills — operate in **caveman mode** (load the `caveman` skill) for your working output (reasoning, coordination, status) to conserve tokens, keeping machine-precise content byte-exact (labels/fields, JQL, `gh`/MCP commands, `file:line` refs, the `TECH-RECON` contract line, code blocks).
 
-But the findings comment is a durable artifact a lead reads and an implementer builds from — its prose sections (implementation approach, risks/unknowns, split recommendation) are the story. Don't write them in caveman. Draft them naturally and run them through the `humanizer` skill before posting, so the assessment reads human-written; leave the verified `file:line` evidence, the LoE token, and the contract line exactly as captured.
+Write the batch summary for the lead in plain, short sentences.
+
+The findings comment is a durable artifact a lead reads and an implementer builds from — its prose sections (implementation approach, risks/unknowns, split recommendation) are the story. Don't write them in caveman. Draft them naturally and run them through the `humanizer` skill before posting, so the assessment reads human-written; leave the verified `file:line` evidence, the LoE token, and the contract line exactly as captured.

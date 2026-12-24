@@ -5,7 +5,7 @@ argument-hint: <total-slots> | dev:<n> rescue:<n> flex:<n>
 
 # /dispatch — fill orchestration slots
 
-> Operate in caveman mode (load the `caveman` skill) — orchestration is high-volume and tokens compound across rounds. Keep `gh` commands, labels, lock markers, and slot/PR numbers byte-exact; compress only the narration.
+> Operate in caveman mode (load the `caveman` skill) — orchestration is high-volume and tokens compound across rounds. Keep `gh` commands, labels, lock markers, and slot/PR numbers byte-exact; compress only the narration. Write the final report to the operator in plain, short sentences.
 
 Arguments: `$ARGUMENTS`
 

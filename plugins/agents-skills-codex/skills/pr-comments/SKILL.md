@@ -1,11 +1,11 @@
 ---
 name: pr-comments
-description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, fixes each valid one or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (deliberately not done at dispatch, to avoid racing the bot). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
+description: Single-lane interval watcher that drives PR review threads to resolved, then arms auto-merge — the review-thread-closer lane of a multi-agent fleet. Watches every open agent PR for AI-review-bot and human review comments, fixes each valid one or posts a reasoned counter, resolves the thread only after the fix is pushed, and owns the INITIAL arm-after-bot-review (left off at dispatch when a review bot posts later, to avoid racing it). Loops on an interval ("/loop <interval> start"). Use when running a comments/review lane, when reviewed-but-unmerged PRs pile up because unresolved threads block auto-merge, when you must decide whether a PR is safe to arm yet, or to handle the race where review comments land after a PR is already queued.
 ---
 
 # PR Comments Watcher
 
-One job: **drive review threads to resolved, then arm auto-merge.** Auto-merge will not fire while any thread is open, so this lane is what unblocks reviewed PRs. Find new bot/human review comments, fix or counter, push, resolve — and only then enable auto-merge. This lane **owns the initial arm-after-review** (the dispatch lane deliberately does NOT enable auto-merge, to avoid racing the review bot). Nothing else.
+One job: **drive review threads to resolved, then arm auto-merge.** Auto-merge will not fire while any thread is open, so this lane is what unblocks reviewed PRs. Find new bot/human review comments, fix or counter, push, resolve — and only then enable auto-merge. This lane **owns the initial arm-after-review** (where a review bot posts after the PR opens, the dispatch lane leaves auto-merge off, to avoid racing it). Nothing else.
 
 This skill assumes the shared PR mechanics in the `driving-prs-to-merge` skill (thread-resolution GraphQL, `mergeStateStatus`, the async-orphan trap, force-push discipline). This skill adds only the **single-lane watcher loop** and the **arm/disarm gate** on top of it.
 
@@ -30,7 +30,7 @@ A **single-lane, interval-driven loop** — one concern, scanned end-to-end ever
 
 **Make the fixes yourself, and use a sub-agent when it pays.** Most review fixes are a few lines: apply them on the PR branch in its worktree, run the tests, commit, push. If your session can start sub-agents, hand one over when the work is separate and sizeable, such as fixes on two PRs at once or one that needs a long read of code you won't use again. Name the PR, branch, worktree and thread in the brief, and ask back for the pushed SHA and the test result.
 
-- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `MODEL-DEFAULTS.md`).
+- **A sub-agent that writes code runs on the workhorse tier**, never the cheap tier (see `references/model-defaults.md` in the `dispatching-subagents` skill).
 - **Read-only lookups go to the cheap tier** when your session can start sub-agents (`caveman:cavecrew-investigator` to locate something). Nothing that edits.
 - **Premium tier for a sub-agent only on explicit operator instruction or an `agent-model:`/`agent-effort:` label** — never self-escalated (see the `gh-issue-labels` / `jira-issue-fields` skills). Counter-replies you post yourself are normal prose, written by you.
 

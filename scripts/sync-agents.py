@@ -16,7 +16,7 @@ the skills, which are platform-neutral). Tools that imply writing (Edit/Write) m
 Cursor readonly:false, a Kiro `write` category, and an OpenCode writer (no edit-deny);
 otherwise read-only. The cheap tier (model: haiku) maps to Cursor 'fast', Copilot
 'Claude Haiku 4.5', and OpenCode 'anthropic/claude-haiku-4-5'; the workhorse tier
-inherits each platform's default (see MODEL-DEFAULTS.md). Kiro inherits its configured
+inherits each platform's default (see dispatching-subagents/references/model-defaults.md). Kiro inherits its configured
 model (its model-id strings are environment-specific, so we don't pin one). Codex pins
 the cheap tier to 'gpt-6-luna' and lets the workhorse inherit the session model.
 

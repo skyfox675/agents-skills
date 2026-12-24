@@ -9,7 +9,7 @@ Four kinds of thing live here:
 - **Agents** are the specialized workers those commands spawn, already wired up. A locator, an implementer, a reviewer, and a dozen more.
 - **MCPs** are optional connectors for Jira, AWS, a browser, or Figma. Install only the ones your flows need.
 
-The whole set is tuned to get an accurate answer for as few tokens as it can manage. It talks in a terse "caveman" mode and pushes cheap work down to cheap models. The model policy lives in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md) and [`CLAUDE.md`](CLAUDE.md).
+The whole set is tuned to get an accurate answer for as few tokens as it can manage. It talks in a terse "caveman" mode and pushes cheap work down to cheap models. The model policy lives in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md) and [`CLAUDE.md`](CLAUDE.md).
 
 Do the Quickstart for whichever tool you use. The full inventory is under [What's included](#whats-included).
 
@@ -313,7 +313,7 @@ Most commands need nothing extra. These add capabilities for specific command fa
 
 Register each MCP under the server key shown: `playwright`, `cypress`, `chrome-devtools`, `figma`, `atlassian`. The bundled command `allowed-tools` and agent `tools` pre-approve `mcp__<key>__*`. A different key means permission prompts on commands and missing access for agents, so either match the key or allowlist your prefix in `.claude/settings.json`.
 
-Which model each tool uses per platform is in [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md). The helper skills (caveman, humanizer, docx, and the rest) install in the Quickstart above.
+Which model each tool uses per platform is in [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md). The helper skills (caveman, humanizer, docx, and the rest) install in the Quickstart above.
 
 ## Git hooks
 
@@ -333,7 +333,7 @@ To install, run `sh hooks/install.sh`, which points `core.hooksPath` at `hooks/`
 ## Going deeper
 
 - [`GLOSSARY.md`](GLOSSARY.md) defines the words this repo uses in a specific way: slot, dispatcher, watcher, hunting, ci-speed, flake, token bleed, spec. Read it first if the lane names look interchangeable, because they are not.
-- [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md) covers which model each task uses, per platform, and how to save tokens.
+- [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md) covers which model each task uses, per platform, and how to save tokens.
 - [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md) cover the conventions, the model policy, and how the six tools stay in sync.
 - [`.claude/skills/`](.claude/skills) holds every skill. The pointer skills list their own install steps.
 - To edit a command or agent, change it in `.claude/commands/` or `.claude/agents/`, then run `make sync` to regenerate the Cursor, Copilot, Kiro, OpenCode, and Codex copies.

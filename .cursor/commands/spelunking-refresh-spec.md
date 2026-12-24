@@ -1,6 +1,6 @@
 # /spelunking-refresh-spec — forward-refine the spec set
 
-> Operate in caveman mode (load the `caveman` skill). Keep IDs, `file:line`, markup, and front matter byte-exact; the spec prose is the exception (humanizer — see the spelunking-specs skill).
+> Operate in caveman mode (load the `caveman` skill). Keep IDs, `file:line`, markup, and front matter byte-exact; the spec prose is the exception (humanizer — see the spelunking-specs skill). Write the final report to the operator in plain, short sentences.
 
 Arguments: the text you type after the command
 

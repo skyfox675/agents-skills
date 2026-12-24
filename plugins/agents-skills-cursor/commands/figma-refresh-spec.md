@@ -1,6 +1,6 @@
 # /figma-refresh-spec — detect design drift and produce a re-touch list
 
-> Operate in caveman mode (load the `caveman` skill). Keep ids, keys, token deltas, and mapped code paths byte-exact; spec prose through humanizer.
+> Operate in caveman mode (load the `caveman` skill). Keep ids, keys, token deltas, and mapped code paths byte-exact; spec prose through humanizer. Write the final report to the operator in plain, short sentences.
 
 Arguments: the text you type after the command — an optional scope (a page, flow, component set, or id; none = all specs whose source changed or are stalest). A `model:` token pins the tier (default `sonnet`).
 

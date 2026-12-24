@@ -81,4 +81,4 @@ The report is split into two lists: **"reorganization only — ignore"** and **"
 
 ## Token discipline
 
-Working output in caveman (load the `caveman` skill); ids, keys, token values, and before→after deltas stay byte-exact (they are the drift evidence). Durable prose written into the specs goes through the `humanizer` skill.
+Working output in caveman (load the `caveman` skill); ids, keys, token values, and before→after deltas stay byte-exact (they are the drift evidence). Write the final report to the operator in plain, short sentences. Durable prose written into the specs goes through the `humanizer` skill.

@@ -187,6 +187,8 @@ Why the reset ban: a confused agent that runs `git reset --hard` to "clean up" u
    Repair via the REST API if anything is missing — never via `gh pr edit`
    (can exit 0 yet persist nothing).
 6. Enable auto-merge immediately: <auto-merge-cmd>
+   Skip this step if <bot-reviewer> posts its review after the PR opens:
+   the pr-comments lane arms the PR once the review is in.
 7. Drive the PR to green per the driving-prs-to-merge skill: respond to
    every review thread including <bot-reviewer>'s, fix CI, stay rebased.
 ```
@@ -200,7 +202,7 @@ Require the agent to report back, explicitly:
 - PR number and URL.
 - Files modified.
 - Tests added/changed (count and layer), and the `<traceability-scheme>` IDs they prove, if applicable. The PR body lists the same IDs.
-- Confirmation that the assignee and required labels are set, and that auto-merge is enabled (state which command was used).
+- Confirmation that the assignee and required labels are set, and that auto-merge is enabled (state which command was used) or was left for the `pr-comments` lane.
 - Final `git status --short` output from the worktree (proves nothing is left uncommitted).
 - Anything that needs operator clarification.
 
@@ -259,12 +261,12 @@ Only after these checks does the PR enter the merge-driving phase — see the **
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
+This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
 
 Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
-Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
+What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.
 
-### Offload mechanical ops to a cheap-tier subagent
+### Offload bulky mechanical work to a cheap-tier subagent
 
-The orchestrator's context is the expensive one — don't burn the workhorse/premium session on plumbing. Local mechanical work — `ls`/`grep`/`git status`, file/symbol lookups, listing issues or PRs, log triage, running a fixed command and parsing its output — goes to a **cheap-tier subagent** (the cheapest native model per platform: `haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see `MODEL-DEFAULTS.md`) that returns only the distilled, caveman-compressed answer. The main thread then spends a fraction of the tokens and keeps its context for judgement. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to `<cheap-model>` for the lookup. Never escalate a mechanical sub-step to workhorse/premium "just in case" — a wrong answer there is obvious at a glance, which is exactly why the cheap tier is safe for it.
+The orchestrator's context is the expensive one, but starting a sub-agent costs tokens too. Offload when the raw output is bulky and the answer is short: log triage, repo-wide searches, long issue or PR listings, parsing a large command output. That work goes to a **cheap-tier subagent** (the cheapest native model per platform: `haiku` on Claude Code; elsewhere, the cheapest one the model picker offers; see [`references/model-defaults.md`](references/model-defaults.md)) that returns only the distilled, caveman-compressed answer. Run a one-line command with short output (`ls`, `git status`, one narrow `grep`) yourself; a sub-agent would cost more than the output. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to `<cheap-model>` for the lookup. Never escalate an offloaded mechanical sub-step to workhorse/premium "just in case" — a wrong answer there is obvious at a glance, which is exactly why the cheap tier is safe for it.

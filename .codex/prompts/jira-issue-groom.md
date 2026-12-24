@@ -5,7 +5,7 @@ argument-hint: <issue-key> [issue-key ...] [model:sonnet|opus|fable] [effort:low
 
 # /jira-issue-groom — groom a story to ≥90% intent before tech review
 
-> Operate in caveman mode (load the `caveman` skill) for working output. Keep Atlassian-MCP calls, JQL, labels/fields, the `GROOM` contract line, and any existing acceptance-criteria text byte-exact; the description prose you write is the exception (humanizer — see the grooming-issues skill).
+> Operate in caveman mode (load the `caveman` skill) for working output. Keep Atlassian-MCP calls, JQL, labels/fields, the `GROOM` contract line, and any existing acceptance-criteria text byte-exact; the description prose you write is the exception (humanizer — see the grooming-issues skill). Write the final report to the operator in plain, short sentences.
 
 Arguments: `$ARGUMENTS`
 

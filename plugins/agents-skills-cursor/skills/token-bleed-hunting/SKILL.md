@@ -9,7 +9,7 @@ Every agent session in a repo pays for the same always-loaded context, the same 
 
 **Token bleed** is spend that buys no work: a cache prefix rewritten when it could have been read, a 200 KB test log the agent skims for one line, a top-tier model listing files, a permission prompt re-asked forty times, a session that compacts and then re-reads everything it just forgot. It is not "a lot of tokens". A hard task that spends a lot of tokens well is not bleed.
 
-This skill builds on `MODEL-DEFAULTS.md` (the tier policy a model-mismatch fix applies), `driving-prs-to-merge` (PR mechanics) and `caveman` (its own token discipline). Where a "just make it cheaper" instinct conflicts with the capability rule below, this skill wins.
+This skill builds on `references/model-defaults.md` in the `dispatching-subagents` skill (the tier policy a model-mismatch fix applies), `driving-prs-to-merge` (PR mechanics) and `caveman` (its own token discipline). Where a "just make it cheaper" instinct conflicts with the capability rule below, this skill wins.
 
 ## Project bindings
 
@@ -37,7 +37,7 @@ Out of bounds, always:
 
 - Deleting an instruction that encodes a real constraint (security, testing, a gotcha someone hit) because it is long. Move it to an on-demand location with a pointer, or tighten its wording. Don't drop it.
 - Removing a skill, agent, command or MCP server that sessions in the window still use.
-- Downgrading the model on work that needs reasoning: design, review, debugging, anything `MODEL-DEFAULTS.md` puts on workhorse or premium.
+- Downgrading the model on work that needs reasoning: design, review, debugging, anything `model-defaults.md` puts on workhorse or premium.
 - Capping or filtering tool output so tightly that the agent loses the signal it needs, such as the failing test's name and assertion.
 - Widening a permission allowlist to a destructive or outward-facing command to stop a prompt from repeating. Read-only commands only.
 - Turning prompt caching off, or turning on prompt, tool-detail or raw-body logging.
@@ -52,7 +52,7 @@ Name the class before you open a file. Each class has a metric signal, a transcr
 | **Idle-gap re-writes** | Cache writes cluster after idle gaps longer than the cache TTL | Turn timestamps show long pauses before full re-writes | `promptCacheTtl` / `subagentPromptCacheTtl` `1h` in project settings, but only where the gap pattern repeats (a 1h write costs more than a 5m one) |
 | **Always-loaded bloat** | High **session floor**: input + cache tokens on each session's first request | Size of the `CLAUDE.md`/`AGENTS.md` chain, tool count, skill and agent description lengths, MCP servers loaded | Move rarely-needed sections to a skill or referenced doc; trim descriptions; disable MCP servers with zero calls in the window |
 | **Unbounded tool output** | High `tool_result_size_bytes` by `tool_name`; input tokens jump after specific tools | Which commands or reads return the bulk: full test logs, lockfiles, generated or vendored files, minified bundles | An instruction or agent prompt to use quiet flags, tail or grep logs; `permissions.deny` on reads of generated paths; ignore files; a hook that truncates output |
-| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | The work really is mechanical (lookups, listing, fixed-command-and-parse) | `model:` in that agent's frontmatter, or the dispatch instruction, set per `MODEL-DEFAULTS.md` |
+| **Model-tier mismatch** | `cost.usage` by `model` × `query_source` / `agent.name`: premium spend on subagents or agents whose tool mix is mostly read, grep, glob and list | The work really is mechanical (lookups, listing, fixed-command-and-parse) | `model:` in that agent's frontmatter, or the dispatch instruction, set per `model-defaults.md` |
 | **Retry and permission churn** | `api_error` rate and `attempt` > 1; `tool_result` with `success=false` repeating; the same `tool_decision` reject recurring | A hook failing on every call, an instruction naming a path or command that no longer exists, a read-only command re-prompted every session | Fix the hook or the stale instruction; allowlist the read-only command |
 | **Compaction thrash** | Many `compaction` events per session; tokens re-climb after each | Long-running loops that keep raw logs in the main thread, then re-read after compacting | Delegate the bulky reads to subagents that return conclusions; split the agent; shrink the floor |
 | **Subagent overspawn** | `query_source=subagent` share high; `subagent_completed` `total_tokens` large and repeated for the same `agent_type` | Several subagents each loading the same files to answer overlapping questions | Tighter dispatch instructions: one investigator, a narrower brief, cheap tier for lookups |
@@ -98,7 +98,7 @@ Each lever has a proof obligation. If you can't produce the proof, pick another 
 
 - **Trimming always-loaded context** → list every removed or moved block. Each one is either a duplicate (cite the other copy), stale (cite the missing path or command), or moved to an on-demand location that a pointer still reaches (cite the pointer). Nothing silently disappears.
 - **Disabling an MCP server, skill or agent** → zero uses in the window: no `tool_result` with that server's tools, no `skill_activated`, no matching `agent.name`. Cite the query.
-- **Model downgrade** → the agent's tool mix and task are mechanical per `MODEL-DEFAULTS.md`. State the rollback criterion in the PR: an increased `success=false` rate or retry rate on that agent after merge.
+- **Model downgrade** → the agent's tool mix and task are mechanical per `model-defaults.md`. State the rollback criterion in the PR: an increased `success=false` rate or retry rate on that agent after merge.
 - **Output caps and quiet flags** → the agent still sees what it needs to decide: the failing test's name and assertion, the error line, the summary count. Show the before and after on one real command.
 - **Permission allowlist** → every added pattern is read-only. No write, delete, network-publish or credential command.
 - **Cache TTL change** → the idle-gap pattern repeats across sessions, and the projected re-write saving exceeds the higher write price (arithmetic in the PR).
@@ -178,7 +178,7 @@ Claude Code is the first-class target. For another harness, map its counters ont
 A token hunter that bleeds tokens is a joke nobody wants to pay for. Load the `caveman` skill.
 
 - Never pull raw metric series, event streams or transcripts into your context. Subagents run the queries and parsers and return the ranked table.
-- Cheap tier for every query and parse: the `scout` agent, or any Bash-capable subagent pinned to the cheap tier per `MODEL-DEFAULTS.md`. A code locator that only returns `file:line` tables is the wrong tool here; the job is running a query and reducing it to numbers. Workhorse for the config edit, once you have named the exact change. Never the cheap tier for edits.
+- Cheap tier for every query and parse: the `scout` agent, or any Bash-capable subagent pinned to the cheap tier per `model-defaults.md`. A code locator that only returns `file:line` tables is the wrong tool here; the job is running a query and reducing it to numbers. Workhorse for the config edit, once you have named the exact change. Never the cheap tier for edits.
 - One query per tool call. For Prometheus and Loki use [`scripts/telemetry-query.sh`](scripts/telemetry-query.sh), which returns numbers only and refuses bare selectors. Shell loops and multi-statement scripts are often refused by permission guards, and every refusal is a wasted round trip.
 - The tick should cost a small fraction of the bleed it finds. If telemetry reports your own lane's spend (`agent.name=token-bleed-hunter`), include it in the tick report.
 - Status line, one shape everywhere: `window <w>; <n> sessions; cache-hit <x>% (base <y>%); floor <f>k; top=<class> ~<t> tok/wk → <lever> → PR #<x> (proj −<t> tok/wk); verified #<y> <verdict>`. Null forms: `base n/a`, `top=none (<reason>)`, `PR none`, `verified none`. Example: `window 7d; 214 sessions; cache-hit 38% (base 71%); floor 41k; top=cache-busting ~1.2M tok/wk → hook timestamp → PR #x (proj −1.1M tok/wk); verified #y landed`.

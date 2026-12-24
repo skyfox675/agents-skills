@@ -70,4 +70,4 @@ Report the IDs you added or changed, what is still `assumed` or `problem`, and t
 
 ## Token discipline
 
-Work in caveman mode (load the `caveman` skill, if you have it). The spec itself is for people: write it in plain sentences, and run its prose through the `humanizer` skill if you have it. IDs, Gherkin keywords, markup and front matter stay byte-exact.
+Work in caveman mode (load the `caveman` skill, if you have it), but write the final report to the user in plain, short sentences. The spec itself is for people: write it in plain sentences, and run its prose through the `humanizer` skill if you have it. IDs, Gherkin keywords, markup and front matter stay byte-exact.

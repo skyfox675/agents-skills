@@ -13,7 +13,7 @@ This skill pairs with the `ci-speed-hunting` skill and the `test-driven-developm
 
 **You own the systemic hunt for instability:**
 
-- **merge_group / queue failures and the ejections they cause** — the speculative build reds, the correct PR at the front is ejected and its auto-merge disarmed. Killing that flake is the highest-leverage work there is.
+- **The flake behind repeated merge_group / queue failures** — the speculative build reds, the correct PR at the front is ejected and its auto-merge disarmed. Killing that flake is the highest-leverage work there is.
 - **Post-merge failures on `<integration-branch>`** — a red that only shows up after the merge lands.
 - **The recurring flake itself** — a spec that fails then passes on retry with no code change, mined across CI history and killed permanently.
 - **Transient-infra reds** — classify (Step 0), re-run, open no code PR. Classifying a red as infra is part of your job, not a handoff.

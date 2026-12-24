@@ -55,7 +55,7 @@ Why each step:
 
 - **Self-assignment at creation** is the scoping mechanism when multiple operators/agents run concurrently: `gh pr list --assignee @me` is how each operator filters their in-flight work. Author is automatic; assignee is what the filter reads. (See the issue-locking skill (**gh-issue-locking** / **jira-issue-locking**) for the full multi-operator protocol.)
 - **Scenario IDs in the body**: if the issue cites spec scenarios (such as `FEAT-LOAN-001.R1.S1`), list each one with the test that proves it, so a reviewer can check the PR against the spec.
-- **Auto-merge at open** means the PR merges the moment gates clear, with no babysitting.
+- **Auto-merge at open** means the PR merges the moment gates clear, with no babysitting. If a review bot posts after the PR opens, leave it unarmed: the `pr-comments` lane arms it once the review is in.
 - **Merge-queue caveat:** when a merge queue manages `<integration-branch>`, `gh pr merge --auto --squash` is *rejected by the queue and the auto-merge enrollment silently drops* — no error appears on the PR; it just never merges. Pass `--auto` with no strategy flag. This is the usual cause of auto-merge "mysteriously dropping".
 - **Re-issue rule:** if auto-merge enrollment is rejected at open (e.g. a review requirement not yet satisfiable), it does NOT queue itself for later. Note it in the PR body and explicitly re-run `gh pr merge <PR#> --auto` once the blocker clears, or the green PR sits unmerged indefinitely. The command is idempotent — "already queued to merge" is confirmation, not an error.
 - Never `--admin` past checks or required reviews — the sanctioned alternatives are `<breaking-change-labels>` or an honest stop-and-report (see "Meta-gates").
@@ -222,7 +222,7 @@ When a branch must be cut off another open PR's branch (file overlap): open the 
 git fetch origin <integration-branch>
 git rebase origin/<integration-branch>        # parent's commits already in base; only your increments remain
 git push --force-with-lease origin <branch>
-gh pr edit <PR#> --base <integration-branch>  # GitHub may have retargeted automatically — check first
+gh api -X PATCH repos/<owner>/<repo>/pulls/<PR#> -f base=<integration-branch>  # GitHub may have retargeted automatically — check first
 gh pr ready <PR#>
 gh pr merge <PR#> --auto <merge-strategy>     # engage auto-merge NOW (queue → no strategy flag)
 ```
@@ -264,8 +264,8 @@ If `<integration-branch>` is not the repo's default branch, GitHub will **not** 
 
 ## Token discipline: caveman for ops, humanizer for prose
 
-This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on all working output — status, reasoning, slot tables, completion reports, dispatch and coordination chatter.
+This skill runs in high-volume, repetitive orchestration loops where tokens compound across many rounds and many agents. Operate in **caveman mode** (load the `caveman` skill) to cut token use on working output — reasoning, slot tables, per-tick status, dispatch and coordination chatter, and the completion reports agents return to each other.
 
 Caveman compresses *prose only*. Machine-precise content stays byte-exact: lock-comment markers, the `RECON OK` / `RECON-ERROR` contract lines, JQL, `gh` / Atlassian-MCP commands, label and field names/values, `file:line` references, code blocks, and acceptance-criteria checklists. Compress the narration, never the protocol.
 
-Durable prose a human reads later — issue/ticket bodies and PR descriptions — is the exception: write those through the `humanizer` skill (see the issue-filing skill), not in caveman.
+What a person reads is the exception. Write the final report to the operator in plain, short sentences. Write durable prose — issue/ticket bodies and PR descriptions — through the `humanizer` skill (see the issue-filing skill), not in caveman.

@@ -38,12 +38,12 @@ Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates
 
 - **A skill** — `SKILL.md` with YAML frontmatter (`name`, `description`). The `name` is a public API; renaming it breaks consumers, so keep it stable. Make the `description` action-oriented; it is what each tool uses to decide when to trigger. A **pointer skill** records a name and an upstream link only — never inline upstream content. Ship triggering evals at `<skill>/evals/triggering.json` (8–10 should-trigger queries plus 8–10 should-not-trigger near-misses, per the skill-creator method).
 - **A command** — add it to `.claude/commands/`, then run `make sync`.
-- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill and pick the right model tier (see [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md)).
+- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill and pick the right model tier (see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md)).
 
 ## House style
 
-- **Token discipline.** Orchestration artifacts operate in **caveman** mode (terse working output) and write durable, human-read prose — issue and ticket bodies, PR descriptions — through **humanizer**. Machine-precise content (labels, JQL, `gh` and MCP commands, `file:line`, code blocks, output contracts) stays byte-exact.
-- **Models** are tiered: the cheapest capable model per task, premium operator-gated. See [`MODEL-DEFAULTS.md`](MODEL-DEFAULTS.md).
+- **Token discipline.** Orchestration artifacts operate in **caveman** mode (terse working output between agents and in loop ticks), write the final report to the operator in plain, short sentences, and write durable, human-read prose — issue and ticket bodies, PR descriptions — through **humanizer**. Machine-precise content (labels, JQL, `gh` and MCP commands, `file:line`, code blocks, output contracts) stays byte-exact.
+- **Models** are tiered: the cheapest capable model per task, premium operator-gated. See [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md).
 - **Docs** are tool-neutral with sentence-case headings; run README and doc prose through humanizer so it does not read as AI-generated.
 
 ## Before you open a PR

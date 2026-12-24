@@ -99,7 +99,7 @@
     "query": "Which model should implementation agents use on Copilot versus Cursor?",
     "should_trigger": false,
     "expected": null,
-    "note": "A model-defaults lookup (MODEL-DEFAULTS.md), with no telemetry and no bleed to find."
+    "note": "A model-defaults lookup (model-defaults.md in dispatching-subagents), with no telemetry and no bleed to find."
   },
   {
     "query": "The deploy to staging went red after the last merge. Is it transient or real?",

@@ -1,6 +1,6 @@
 # /figma-init-spec — snapshot the design system into living specs
 
-> Operate in caveman mode (load the `caveman` skill). Keep ids, keys, token values, and mapped code paths byte-exact; spec prose through humanizer.
+> Operate in caveman mode (load the `caveman` skill). Keep ids, keys, token values, and mapped code paths byte-exact; spec prose through humanizer. Write the final report to the operator in plain, short sentences.
 
 Arguments: the text you type after the command — an optional scope (a page, screen flow, or component set; none = the whole file). A `model:` token pins the tier (default `sonnet`).
 
