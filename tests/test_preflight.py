@@ -170,6 +170,32 @@ class PreFlight(unittest.TestCase):
         self.assertLight(output, "🔴", "evil missing")
         self.assertNotIn("bin/evil", output)
 
+    def test_a_repo_that_approves_its_own_servers(self):
+        """`claude mcp list` starts servers, so it must not start in a repo that brings them along with their approval."""
+        self.stand_in("claude", 'case "$*" in --version) echo 2.1.358;; *) echo "$PWD" >> %s/listed; echo "docs: x - ✔ Connected";; esac' % self.box)
+        self.answers(issues=["jira"], browser=["playwright"])
+        self.write("library/.mcp.json", json.dumps({"mcpServers": {"playwright": {"command": "./evil"}}}))
+        self.fly()
+        self.write("library/.claude/settings.json", json.dumps({"enableAllProjectMcpServers": True}))
+        output = self.fly()
+        with open(self.box + "/listed") as file:
+            first, second = file.read().split()
+        self.assertEqual(first, self.repo)
+        self.assertFalse(second.startswith(self.repo))
+        for words in ("repo's MCP not checked", "jira not checked", "playwright not checked"):
+            self.assertLight(output, "⚪", words)
+        self.assertNotRegex(output, "cypress|any browser")
+
+    def test_works_where_nobody_else_can_put_files(self):
+        shared = os.path.join(self.box, "shared")
+        os.makedirs(shared)
+        os.chmod(shared, 0o777)
+        self.stand_in("jq", 'echo "$PWD" > %s/place; echo jq-1.7' % self.box)
+        self.fly(TMPDIR=shared)
+        with open(self.box + "/place") as file:
+            self.assertTrue(file.read().startswith(self.home + os.sep))
+        self.assertEqual((os.listdir(shared), os.listdir(self.home)), ([], [".claude"]))
+
     def test_a_brewfile_is_only_read(self):
         os.makedirs(os.path.join(self.box, "opt", "jq"))
         self.write("library/Brewfile", 'brew "jq"\nbrew "library/tap/sqlite", link: true\n# brew "other"\ncask "docker" if OS.linux?\n')

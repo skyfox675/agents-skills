@@ -44,7 +44,7 @@ If you are a lane or a sub-agent, put only the red lights in your report, and go
 | 🔴 | an agent that needs this will fail |
 | ⚪ | not needed, or another tool covers it |
 
-The project's own answers decide what is checked. Where there is no answer, the script goes by the repo's files: without Terraform files, no Terraform check. Agents need one browser, not all of them.
+The project's own answers decide what is checked. Where there is no answer, the script goes by the repo's files: without Terraform files, no Terraform check. Agents need one browser, not all of them. `repo's MCP: not checked` means that the repo brings MCP servers and approves them itself, so the script didn't start them: the user should look at `.mcp.json` first.
 
 ## The project's answers
 

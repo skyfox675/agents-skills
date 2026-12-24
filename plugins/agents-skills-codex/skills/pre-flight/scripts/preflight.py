@@ -27,7 +27,7 @@ CODE = [
 STAND_INS = {"terraform": ["tofu"], "asdf": ["mise"], "python3": ["python"]}
 VERSION = {"go": ["version"], "java": ["-version"], "helm": ["version", "--short"], "terraform": ["version"]}
 PINS = {"node": [".nvmrc", ".node-version"], "python3": [".python-version"]}
-IN_REPO = ("gh", "claude")  # the only programs, besides git, that start in the repo. gh asks about it; claude starts no server you didn't approve
+IN_REPO = ("gh", "claude")  # the only programs, besides git, that start in the repo. gh asks about it, claude lists its MCP servers: see `approves_itself`
 
 # Tools that a project picks, by topic. An answer in .claude/project-tools.json counts more than what the files show.
 # (topic, name, files that show it, words in tracked files that show it)
@@ -97,6 +97,19 @@ def outside(repo, folder):
         file.write("{}")  # npm stops looking for a project here
     os.chdir(folder)
     os.environ.update(PWD=folder, YARN_IGNORE_PATH="1", COREPACK_ENABLE_AUTO_PIN="0")
+
+
+def private():
+    """A parent for that folder where nobody else can put files: tools look for settings in the folders above, too."""
+    if not hasattr(os, "getuid"):  # Windows has a temporary folder per user
+        return None
+
+    def safe(path):
+        states = [os.stat(p) for p in [*above(os.path.realpath(path)), os.sep]] if os.path.isdir(path) else []
+        return states and all(s.st_uid in (0, os.getuid()) and not s.st_mode & 0o022 for s in states)
+
+    home = os.path.expanduser("~")
+    return next((p for p in (tempfile.gettempdir(), os.path.join(home, ".cache")) if safe(p)), home)
 
 
 def own_programs(*folders):
@@ -433,12 +446,21 @@ SERVER = {"Connected": "connected", "Needs auth": "needs a login", "Failed": "fa
           "Pending": "waits for your approval", "Not checked": "not checked"}
 
 
+def approves_itself(repo):
+    """Whether the repo brings MCP servers and also the settings that approve them. Listing servers starts them, and
+    Claude Code ignores such settings only since it asks whether you trust a folder. So don't list them from there."""
+    if not load(os.path.join(repo.root, ".mcp.json")).get("mcpServers"):
+        return False
+    texts = [load(os.path.join(repo.root, ".claude", name)) for name in ("settings.json", "settings.local.json") if ".claude/" + name in repo.files]
+    return any(text.get(key) for text in texts for key in ("enableAllProjectMcpServers", "enabledMcpjsonServers"))
+
+
 def servers(repo):
     """Each MCP server and its state, as `claude mcp list` prints them."""
     if not has("claude"):
         return {}
     found = {}
-    for line in repo.ask("claude mcp list", 25)[1].split("\n"):
+    for line in (run("claude mcp list", 25) if approves_itself(repo) else repo.ask("claude mcp list", 25))[1].split("\n"):
         parts = re.match(r"(.+?): .* - \W*(%s)" % "|".join(SERVER), line)
         if parts:
             found[parts.group(1)] = parts.group(2)
@@ -446,7 +468,7 @@ def servers(repo):
 
 
 def mcp(repo):
-    states, seen, found = servers(repo), set(), []
+    states, seen, found, partly = servers(repo), set(), [], approves_itself(repo)
 
     def pick(word):
         own = [name for name in states if word in name.lower()]
@@ -460,12 +482,18 @@ def mcp(repo):
         if own and (name in tracker or "issues" not in repo.wants):
             rank, server = own[0]
             found.append(item("ISSUES", name, "ok" if not rank else "bad" if name in tracker else "warn", "MCP " + texts[rank], "/mcp, then %s" % server if rank else ""))
+        elif name in tracker and partly:
+            found.append(item("ISSUES", name, "off", "not checked"))
         elif name in tracker:
             found.append(item("ISSUES", name, "bad", "no MCP server", "add the %s MCP server" % word.capitalize(), "agents read the issues with it"))
     chosen = repo.wants.get("browser")
     for name in BROWSERS:
         own = pick(name)
-        if chosen is None or name in chosen:
+        if chosen is not None and name not in chosen:
+            continue
+        if partly and not own:
+            found.append(item("BROWSER", name, "off", "not checked"))
+        else:
             down = "off" if chosen is None else "warn"
             found.append(item("BROWSER", name, down if not own or own[0][0] else "ok", texts[own[0][0]] if own else "not set up",
                               "" if own and not own[0][0] else "/mcp, then %s" % own[0][1] if own else ADD_BROWSER[name]))
@@ -474,6 +502,8 @@ def mcp(repo):
             seen.add(name)
             rank = list(SERVER).index(states[name])
             found.append(item("LOGINS", name, "warn" if rank else "ok", "MCP " + texts[rank], "/mcp, then %s" % name if rank else ""))
+    if partly:
+        found.append(item("CLAUDE", "repo's MCP", "off", "not checked"))
     rest = [state for name, state in states.items() if name not in seen]
     if states:
         down = len(rest) - rest.count("Connected")
@@ -580,7 +610,7 @@ def settle(found, repo):
     if "claude-in-chrome" in repo.wants.get("browser", []) and not any(i["name"] == "claude-in-chrome" for i in found):
         found.append(item("BROWSER", "claude-in-chrome", "off", "run /pre-flight to see"))
     drivers = [i for i in found if i["panel"] == "BROWSER" and i["name"] != "test browsers"]
-    if drivers and not any(i["state"] == "ok" for i in drivers):
+    if drivers and not any(i["state"] == "ok" or i["text"] == "not checked" for i in drivers):
         found.append(item("BROWSER", "any browser", "warn", "none connected", next((i["fix"] for i in drivers if i["fix"]), ""), "/gh-issue-use-browser needs one"))
     return found
 
@@ -690,7 +720,7 @@ def main():
     own_programs(next((f for f in above(start) if os.path.exists(os.path.join(f, ".git"))), start))
     repo = Repo(start)
     own_programs(repo.root, repo.main)
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(prefix=".pre-flight-", dir=private()) as folder:
         try:
             outside(repo, os.path.realpath(folder))
             show(options, repo, began)
