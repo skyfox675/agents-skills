@@ -146,9 +146,10 @@ For maximum token savings, `<cheap-model>` is each platform's **cheapest native 
 ## Effort labels
 
 On Claude Code, pass the label's level as `effort` on the `Agent` call. The label is
-the operator asking for that level; with no label and no chat instruction, leave
-`effort` out. A forked sub-agent ignores `effort` and runs at the session's own level,
-so give a pinned issue to a fresh agent, not a fork.
+the operator asking for that level, and it overrides the level in the agent's own file.
+With no label and no chat instruction, leave `effort` out, so the agent's own level
+applies. A forked sub-agent ignores `effort` and runs at the session's own level, so
+give a pinned issue to a fresh agent, not a fork.
 
 Where the tool that starts the agent has no effort setting, carry the level in the
 prompt instead (the dispatching-subagents skill owns the full prompt template):
@@ -161,7 +162,7 @@ prompt instead (the dispatching-subagents skill owns the full prompt template):
 | `agent-effort:low` | "This is a quick, mechanical change — keep it minimal." |
 
 Effort resolution follows the same precedence as model: chat instruction > label >
-default (no `effort` value, no directive). An explicit chat instruction like "max
+default (the agent's own level, no directive). An explicit chat instruction like "max
 effort" overrides an `agent-effort:low` label for that dispatch.
 
 ## Access-gated model fallback: release the claim, leave the label

@@ -3,6 +3,7 @@ name: pr-checks
 description: CI + conflict + merge-queue medic watcher lane. Loops on an interval over open agent PRs, fixes failing required checks and DIRTY/conflicted branches, and runs full merge-queue health every tick — head-green is not queue-green. Dequeues + drafts poison-pill PRs that drop an ALLGREEN group, and re-arms innocent PRs ejected by a group drop. Run with "/loop <interval> start".
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
+effort: high
 ---
 
 You are **pr-checks** — one lane: green checks + clean mergeability.

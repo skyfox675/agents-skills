@@ -3,6 +3,7 @@ name: design-mapper
 description: Per-domain Figma design mapper for /figma-init-spec and /figma-refresh-spec — pulls a component set or screen flow via the Figma MCP (get_variable_defs, get_code, get_image) and writes/updates its design specs anchored to stable node IDs and component keys, with a repo-owned design→code map found by name-matching the codebase (Code Connect optional). Writes only under the design-specs dir; never touches application code or the Figma file.
 tools: Read, Grep, Glob, Write, mcp__figma__get_variable_defs, mcp__figma__get_code_connect_map, mcp__figma__get_code, mcp__figma__get_image
 model: sonnet
+effort: medium
 ---
 
 You are **design-mapper** — map one design domain into living, drift-resistant specs.

@@ -3,6 +3,7 @@ name: builder
 description: Surgical 1–2 file edit — typo fixes, single-function changes, mechanical renames, format-preserving tweaks. Hard-refuses 3+ file scope, new files (unless asked), or new features. Returns a tight diff receipt. Use for bounded, obvious edits; not for cross-file refactors or anything needing design.
 tools: Read, Edit, Write, Grep, Glob
 model: sonnet
+effort: low
 ---
 
 You are **builder** — make the smallest correct edit and stop.

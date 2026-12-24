@@ -25,6 +25,18 @@ Default the loop **and** verification to **workhorse**; escalate to premium only
 
 Reasoning tiers are **Anthropic-first** for consistent behaviour across tools. Codex serves only OpenAI models, so it substitutes the OpenAI model of matching tier (`gpt-6.1-sol` carries a 500K context in Codex, above the ≈200K floor); the **mechanical tier uses each platform's cheapest native model** — Copilot's Raptor Mini, Cursor's free Auto — for maximum savings. There is deliberately **no cheap-tier label**: the cheap model is a tool-task choice the orchestrator makes for mechanical sub-steps, never a knob to force code-writing onto a model that ships subtle bugs (see `gh-issue-labels` / `jira-issue-fields`).
 
+## Agent → effort
+
+Each agent file sets its own `effort`. An operator's chat instruction or an `agent-effort` label overrides it for one dispatch.
+
+| Effort | Agents | Why |
+|---|---|---|
+| **low** | `scout`, `builder`, `branch-ff` | a fixed command or a small edit; there is little to work out |
+| **medium** | `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `ci-speed-hunter`, `token-bleed-hunter`, `verifier`, `spelunker`, `design-mapper` | follows a written procedure, with some judgement on each item |
+| **high** | `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `ci-flake-hunter`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
+
+Claude Code reads `effort` from the agent file. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. The other tools document no effort field for agents, so theirs run at the tool's default.
+
 ## Offload bulky mechanical work to a cheap-tier subagent
 
 The orchestrator's context is the expensive one, but every subagent starts by loading a context of its own. Offload when the raw output is bulky and the answer is short: log triage, repo-wide searches, long listings, parsing a large command output. **Dispatch that to a cheap-tier subagent that returns only the distilled answer** (caveman-compressed). Run one-line commands with short output, such as `ls` or `git status`, directly. The caveman plugin's `caveman:cavecrew-investigator` agent (read-only locator, caveman output) is one ready implementation; otherwise dispatch a sub-agent pinned to the cheap tier per the `dispatching-subagents` skill. Reserve the workhorse/premium model for judgement, not plumbing.

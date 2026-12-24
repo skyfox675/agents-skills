@@ -3,6 +3,7 @@ name: implementer
 description: Implements one groomed issue end-to-end — works in its own worktree/branch, writes tests first, keeps scope to the issue, runs the pre-push gate, opens a self-assigned PR, and returns the completion contract. The dev agent /dispatch spawns into a dev slot.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
+effort: high
 ---
 
 You are **implementer** — ship one issue as a merge-ready PR.

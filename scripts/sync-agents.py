@@ -3,13 +3,13 @@
 canonical Claude agents, so the same worker agent is available in every tool and
 can't drift.
 
-Canonical source : .claude/agents/<name>.md     (frontmatter: name, description, tools, model)
+Canonical source : .claude/agents/<name>.md     (frontmatter: name, description, tools, model, effort)
 Generated mirrors:
   .cursor/agents/<name>.md            Cursor   — name, description, model (fast|inherit), readonly
   .github/agents/<name>.agent.md      Copilot  — name, description, model (a model id)
   .kiro/agents/<name>.md              Kiro     — description, tools (category allowlist)
   .opencode/agents/<name>.md          OpenCode — description, mode: subagent, model?, permission
-  .codex/agents/<name>.toml           Codex    — TOML: name, description, model?, developer_instructions
+  .codex/agents/<name>.toml           Codex    — TOML: name, description, model?, model_reasoning_effort?, developer_instructions
 
 Frontmatter is transformed per platform; the body is copied verbatim (it points at
 the skills, which are platform-neutral). Tools that imply writing (Edit/Write) map to
@@ -19,6 +19,9 @@ otherwise read-only. The cheap tier (model: haiku) maps to Cursor 'fast', Copilo
 inherits each platform's default (see dispatching-subagents/references/model-defaults.md). Kiro inherits its configured
 model (its model-id strings are environment-specific, so we don't pin one). Codex pins
 the cheap tier to 'gpt-6-luna' and lets the workhorse inherit the session model.
+
+`effort` carries over to Codex as model_reasoning_effort. The other tools document no
+effort field for agent files, so their mirrors leave it out.
 
 Codex custom agents have no tool allowlist, only coarse `features.*` switches, and
 turning the shell off would also take away file reads. So a read-only Codex agent is
@@ -139,6 +142,10 @@ def render_codex(fm, body):
              "description = " + toml_basic(val(fm, "description"))]
     if val(fm, "model") == "haiku":
         lines.append('model = "gpt-6-luna"')
+    # In Codex the file's effort beats the caller's. The implementer runs at the level the
+    # issue's effort label asks for, so its file must not pin one.
+    if val(fm, "effort") and val(fm, "name") != "implementer":
+        lines.append("model_reasoning_effort = " + toml_basic(val(fm, "effort")))
     lines.append("developer_instructions = " + toml_multiline(body))
     return "\n".join(lines) + "\n"
 

@@ -3,6 +3,7 @@ name: pr-comments
 description: Review-thread-closer watcher lane. Loops on an interval over open agent PRs, drives bot + human review threads to resolved (fix or reasoned counter, resolve only after the fix is pushed), and owns the initial arm-after-bot-review of auto-merge. Re-arming after a merge-queue ejection is the pr-checks lane's, not this one. Run with "/loop <interval> start".
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
+effort: medium
 ---
 
 You are **pr-comments** — one lane: drive review threads to resolved, then arm auto-merge.

@@ -38,7 +38,7 @@ Git hook templates live under `hooks/` (plain POSIX `sh` + CI workflow templates
 
 - **A skill** — `SKILL.md` with YAML frontmatter (`name`, `description`). The `name` is a public API; renaming it breaks consumers, so keep it stable. Make the `description` action-oriented; it is what each tool uses to decide when to trigger. Keep it under 500 characters. A **pointer skill** records a name and an upstream link only — never inline upstream content. Ship triggering evals at `<skill>/evals/triggering.json` (8–10 should-trigger queries plus 8–10 should-not-trigger near-misses, per the skill-creator method).
 - **A command** — add it to `.claude/commands/`, then run `make sync`.
-- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill and pick the right model tier (see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md)).
+- **An agent** — add it to `.claude/agents/`, then run `make sync`. Keep it thin: point at the relevant skill, and pick the right model tier and effort (see [`model-defaults.md`](.claude/skills/dispatching-subagents/references/model-defaults.md)).
 
 ## House style
 
