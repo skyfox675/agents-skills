@@ -96,6 +96,11 @@ class SkillFormat(unittest.TestCase):
         self.assertLessEqual(len(body) // CHARS_PER_TOKEN, MAX_TOKENS, "move detail to references/")
 
     @for_each_skill
+    def test_commands_it_names_exist(self, path, text):
+        for command in re.findall(r"`/(?:agents-skills:)?((?:gh-issue|jira-issue|spelunking|figma|dispatch|rescue|kill)[a-z-]*)[ `]", text):
+            self.assertTrue(os.path.exists(os.path.join(ROOT, ".claude", "commands", command + ".md")), command)
+
+    @for_each_skill
     def test_links_resolve_inside_the_skill(self, path, text):
         for page in glob.glob(os.path.join(path, "**", "*.md"), recursive=True):
             for target in links(read(page)):

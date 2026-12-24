@@ -7,7 +7,7 @@ Arguments: the text you type after the command
 Parse them as:
 
 - Optional **scope**: a spec ID (`FEAT-AUTH-001`), an area or area and subarea (`AUTH`, `AUTH-SESSION`), or a path. No arg = every spec with a file in its Evidence section that changed since the commit in that row (`git diff`/`git log`).
-- Optional `model:<tier>` / `effort:<level>`, anywhere — pin the recon agents' tier (default `sonnet`).
+- Optional `model:<tier>` / `effort:<level>`, anywhere — pin the recon agents' tier (default: Opus at `xhigh`, from the `spelunker` agent's file; pass a model or effort on the `Agent` call only when the operator names one).
 
 Example: `/spelunking-refresh-spec AUTH` (every auth spec) · `/spelunking-refresh-spec src/payments` · `/spelunking-refresh-spec` (whatever changed)
 

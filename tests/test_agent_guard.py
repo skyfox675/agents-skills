@@ -81,6 +81,9 @@ BLOCKED = {
         "gh pr -R library/loans review 12 --approve",
         "gh pr review 12 --approve=true",
     ],
+    "dev-director": [
+        "git commit -m x", "git push", "gh pr create --fill", "gh pr merge 12 --auto", "gh issue create --title x",
+    ],
     "diagnostician": [
         "aws secretsmanager get-secret-value --secret-id loans",
         "aws ssm get-parameter --name /loans/key --with-decryption",
@@ -141,6 +144,10 @@ ALLOWED = {
     "reviewer": [
         "gh pr review 12 --comment --body 'a -a flag is missing'", "gh pr review 12 --request-changes -b '-a'",
         "gh pr diff 12", "git diff origin/main...HEAD",
+    ],
+    "dev-director": [
+        "gh issue view 12", "gh pr list", "gh issue comment 12 --body 'Yes, for members too.'",
+        "gh issue edit 12 --remove-label blocked", "git status",
     ],
     "diagnostician": [
         "aws sts get-caller-identity", "aws --profile loans logs tail /loans --since 1h",

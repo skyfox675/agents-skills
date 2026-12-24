@@ -2,8 +2,8 @@
 name: spelunker
 description: Per-domain codebase mapper for /spelunking-init-spec and /spelunking-refresh-spec — runs the spelunk loop (framework introspection + machine-name following) over one assigned domain and writes its HTML specs in the writing-specs format, with verified file:line / command evidence. Writes only under the specs dir; never touches application code.
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill
-model: sonnet
-effort: medium
+model: opus
+effort: xhigh
 skills:
   - spelunking-specs
   - writing-specs

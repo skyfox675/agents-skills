@@ -1,0 +1,13 @@
+[
+  {"query": "Start all the PR lanes for this repo.", "should_trigger": true, "expected": "directing-lanes", "note": "Several lanes at once is the director's job."},
+  {"query": "Which of my lanes are running right now?", "should_trigger": true, "expected": "directing-lanes", "note": "Status over all lanes."},
+  {"query": "Stop the flake hunter and leave the rest running.", "should_trigger": true, "expected": "directing-lanes", "note": "Stopping one background lane."},
+  {"query": "Be the dev director: ask me what to run and keep it running.", "should_trigger": true, "expected": "directing-lanes", "note": "Names the agent this skill backs."},
+  {"query": "I rebooted. Get my watchers going again.", "should_trigger": true, "expected": "directing-lanes", "note": "Lanes end with a shutdown and have to be started again."},
+
+  {"query": "Start the pr-checks lane looping every 10 minutes.", "should_trigger": false, "expected": "pr-checks", "note": "One named lane in this session is that lane's own skill."},
+  {"query": "PR #77 has a red typecheck. Fix it.", "should_trigger": false, "expected": "pr-checks", "note": "A lane's work, not the management of lanes."},
+  {"query": "Fill four dev slots and work the queue.", "should_trigger": false, "expected": "orchestrating-slots", "note": "Slots in one session, not separate lanes."},
+  {"query": "Create an agent team with a reviewer and a tester.", "should_trigger": false, "expected": null, "note": "Agent teams are a different feature."},
+  {"query": "Map this codebase into specs.", "should_trigger": false, "expected": "spelunking-specs", "note": "The work itself, not a lane for it."}
+]

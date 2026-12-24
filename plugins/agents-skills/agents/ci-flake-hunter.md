@@ -2,8 +2,8 @@
 name: ci-flake-hunter
 description: CI-stability lane, the only flake hunter in a repo. Mines CI history for tests that fail intermittently and eject correct PRs, reproduces them, and fixes the real race, never with a skip, sleep, retry bump or disabled shard. Re-runs transient infra failures (mirror outage, expired token, rate limit) without a code change. After a fix lands, frees the PRs the flake stranded. Singleton. Run with "/loop <interval> start".
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, CronCreate, CronList, CronDelete, ScheduleWakeup
-model: sonnet
-effort: high
+model: opus
+effort: xhigh
 autoCompactWindow: 500000
 initialPrompt: "/loop 30m start"
 memory: project

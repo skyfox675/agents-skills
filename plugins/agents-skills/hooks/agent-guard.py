@@ -20,7 +20,10 @@ import sys
 PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup", "deploy-watcher",
            "ci-flake-hunter", "ci-speed-hunter", "token-bleed-hunter"}
 READERS = {"reviewer", "diagnostician"}
-GUARDED = PUSHERS | READERS | {"branch-ff"}
+ROUTERS = {"dev-director"}
+GUARDED = PUSHERS | READERS | ROUTERS | {"branch-ff"}
+
+PASS_ON = "this agent only routes. Give the work to a sub-agent, or leave it to its lane."
 
 SHELLS = {"bash", "sh", "zsh", "dash"}
 PRINTERS = {"echo", "printf", "grep", "rg"}  # their arguments are text, not a command
@@ -199,6 +202,8 @@ def git_problem(agent, args):
         if sub in FAST_FORWARD_ONLY or (sub == "pull" and ("--ff-only" not in args or has(args, "--rebase", "r"))):
             return "this lane only fast-forwards, with `git pull --ff-only`. Report what blocks it and stop."
         return None
+    if agent in ROUTERS:
+        return PASS_ON if sub in ("commit", "push") else None
     if agent in READERS:
         if sub in ("commit", "push"):
             return "this agent is read-only. Report the change that is needed instead."
@@ -225,6 +230,8 @@ def gh_problem(agent, args):
             (call == ["pr", "review"] and has(args, "--approve", "a", "bFR", {"-b", "--body"}))
             or (call[:1] == ["api"] and any(APPROVAL.search(a) for a in args))):
         return "never approve a PR. Return the findings, or post them with --comment."
+    if agent in ROUTERS and call in (["pr", "create"], ["pr", "merge"], ["issue", "create"]):
+        return PASS_ON
     if agent in READERS and call in (["pr", "create"], ["pr", "merge"]):
         return "this agent is read-only. Report what is needed instead."
     if agent in PUSHERS and call == ["pr", "merge"] and has(args, "--admin"):

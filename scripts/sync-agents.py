@@ -19,12 +19,15 @@ so the agents in SHELL_WRITERS, which edit no files but do change git or the tra
 are not marked readonly there. The cheap tier (model: haiku) maps to Cursor
 'composer-2.5' (its own cheapest model, included in the paid plans), Copilot
 'Claude Haiku 5.5', and OpenCode 'anthropic/claude-haiku-5-5'; the workhorse tier
-inherits each platform's default (see dispatching-subagents/references/model-defaults.md). Kiro inherits its configured
+inherits each platform's default (see dispatching-subagents/references/model-defaults.md).
+The premium tier (model: opus) names Opus 5.6 in Cursor, Copilot and OpenCode. Kiro inherits its configured
 model (its model-id strings are environment-specific, so we don't pin one). Codex pins
-the cheap tier to 'gpt-6-luna' and lets the workhorse inherit the session model.
+the cheap tier to 'gpt-6-luna' and lets the other tiers inherit the session model: its
+premium model isn't on every plan.
 
-`effort` carries over to Codex as model_reasoning_effort. The other tools document no
-effort field for agent files, so their mirrors leave it out.
+`effort` carries over to Codex as model_reasoning_effort, and to Cursor as an option of a
+named Opus model. The other tools document no effort field for agent files, so their
+mirrors leave it out.
 
 Codex custom agents have no tool allowlist, only coarse `features.*` switches, and
 turning the shell off would also take away file reads. So a read-only Codex agent is
@@ -87,7 +90,8 @@ def has_mcp(fm):
 
 def render_cursor(fm, body):
     # The empty brackets pick the standard variant; without them Cursor may run the fast one.
-    model = "composer-2.5[]" if val(fm, "model") == "haiku" else "inherit"
+    model = {"haiku": "composer-2.5[]",
+             "opus": "claude-opus-5-6[effort=%s]" % val(fm, "effort")}.get(val(fm, "model"), "inherit")
     changes = writes(fm) or val(fm, "name") in SHELL_WRITERS
     head = [raw_line(fm, "name"), raw_line(fm, "description"),
             f"model: {model}", f"readonly: {'false' if changes else 'true'}"]
@@ -95,7 +99,7 @@ def render_cursor(fm, body):
 
 
 def render_copilot(fm, body):
-    model = "Claude Haiku 5.5" if val(fm, "model") == "haiku" else "Claude Sonnet 5.6"
+    model = {"haiku": "Claude Haiku 5.5", "opus": "Claude Opus 5.6"}.get(val(fm, "model"), "Claude Sonnet 5.6")
     head = [raw_line(fm, "name"), raw_line(fm, "description"), f"model: {model}"]
     return "---\n" + "\n".join(head) + "\n---\n\n" + body
 
@@ -119,10 +123,11 @@ def render_kiro(fm, body):
 def render_opencode(fm, body):
     # OpenCode subagent: description + mode, plus a permission map that denies edit (and
     # bash, when the agent has none) for read-only agents. Writers inherit the default
-    # allow. The cheap tier pins the Haiku model; the workhorse inherits the global.
+    # allow. The cheap and premium tiers pin their model; the workhorse inherits the global.
     head = [raw_line(fm, "description"), "mode: subagent"]
-    if val(fm, "model") == "haiku":
-        head.append("model: anthropic/claude-haiku-5-5")
+    pinned = {"haiku": "anthropic/claude-haiku-5-5", "opus": "anthropic/claude-opus-5-6"}.get(val(fm, "model"))
+    if pinned:
+        head.append("model: " + pinned)
     if not writes(fm):
         head.append("permission:")
         head.append("  edit: deny")

@@ -42,6 +42,8 @@ The watchers in this repo:
 - `deploy-watcher` keeps the integration environment's deploy green: re-runs a transient red, fixes a real one forward, never reverts.
 - `branch-ff` keeps the primary checkout fast-forwarded so fresh worktrees start from a current base.
 
+`dev-director` isn't a watcher. It is the user's single contact: it passes requests to sub-agents, starts the lanes as background sessions, brings back news, and does none of the work.
+
 Lanes never cross, and that restraint is the whole design. A watcher that notices something outside its lane logs it and moves on. Two watchers reaching for the same PR is how you get a race and a force-push.
 
 ## hunting
