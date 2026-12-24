@@ -1,0 +1,13 @@
+{
+  "types": {
+    "FEAT": "Something a member or a librarian can do",
+    "RULE": "A policy that applies across features"
+  },
+  "areas": {
+    "LOAN": "Borrowing, renewing and returning books",
+    "MEMBER": "Joining the library and member details"
+  },
+  "subareas": {
+    "LOAN-FINE": "Charges for late or lost books"
+  }
+}
