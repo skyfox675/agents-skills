@@ -59,7 +59,7 @@ Model spend is **tiered** and Anthropic-first for reasoning. Full task→tier ma
 
 - **Cheap / mechanical** — log scans, repo-wide searches, long listings, parsing a large command output. Haiku 5.5, or each platform's cheapest native model (Copilot MAI Code 2 Flash, Cursor Composer 2.5). **Offloaded to a cheap-tier subagent** that returns a distilled, caveman-compressed answer. Run one-line commands with short output (`ls`, `git status`) directly; a subagent costs more than their output.
 - **Workhorse (default)** — the orchestration loop, verification, dev work, filing/grooming/recon. Sonnet 5.6.
-- **Premium (operator-gated)** — hard, cross-cutting reasoning only, never self-escalated. Opus 5.6.
+- **Premium (operator-gated)** — hard, cross-cutting reasoning only, never self-escalated. Opus 5.6. The maintainer put `ci-flake-hunter` and `ci-speed-hunter` here.
 
 Substitutes from other providers are acceptable **only if they match on both axes**: comparable context window (≈200K+, or 1M-class where the artifact needs it) and comparable reasoning tier — except the mechanical tier, which deliberately uses each platform's cheapest native model. State the substitution and why in the artifact when you make one.
 

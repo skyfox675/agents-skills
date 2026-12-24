@@ -75,6 +75,23 @@ class AgentTools(unittest.TestCase):
             self.assertEqual(listed, [str(int(window) // 1000)])
 
     @for_each_agent
+    def test_tier_and_effort_match_the_docs(self, name, fields, tools, body):
+        tier = {"haiku": "cheap", "sonnet": "workhorse", "opus": "premium"}[fields["model"]]
+        self.assertRegex(read(os.path.join(ROOT, "README.md")), r"(?m)^\| `%s` \| %s \|" % (name, tier))
+        defaults = read(os.path.join(ROOT, ".claude", "skills", "dispatching-subagents", "references", "model-defaults.md"))
+        rows = re.findall(r"^\| \*\*(\w+)\*\* \| (.*?) \|", defaults, re.M)
+        self.assertEqual([effort for effort, names in rows if "`%s`" % name in names], [fields["effort"]])
+
+    @for_each_agent
+    def test_copies_name_the_same_tier(self, name, fields, tools, body):
+        copilot = read(os.path.join(ROOT, ".github", "agents", name + ".agent.md"))
+        self.assertRegex(copilot, r"(?m)^model: Claude %s " % fields["model"].capitalize())
+        pinned = fields["model"] != "sonnet"
+        for tool, inherits in ((".cursor", "model: inherit\n"), (".opencode", None)):
+            head = read(os.path.join(ROOT, tool, "agents", name + ".md")).split("\n---\n")[0] + "\n"
+            self.assertEqual("\nmodel: " in head and (inherits is None or inherits not in head), pinned, tool)
+
+    @for_each_agent
     def test_loop_matches_the_readme(self, name, fields, tools, body):
         """A lane that starts its own loop needs the scheduling tools, and the README's interval."""
         prompt = fields.get("initialPrompt")
