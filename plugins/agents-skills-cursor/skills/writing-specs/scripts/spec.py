@@ -68,7 +68,8 @@ LOADS = set(
     "link manifest object ping portal poster source src srcdoc srcset track use video xlink:href".split()
 )
 # One way to write a tag, so this parser and a browser can't split it differently.
-SPACE = r"[ \t\r\n\f]"
+BLANKS = " \t\r\n\f"  # what HTML counts as space; str.strip() also drops characters a browser keeps
+SPACE = f"[{BLANKS}]"
 START_TAG = re.compile(
     rf"<[a-zA-Z][a-zA-Z0-9]*(?:{SPACE}+[a-zA-Z][a-zA-Z0-9:_-]*(?:=(?:\"[^\"<>]*\"|'[^'<>]*'))?)*{SPACE}*/?>"
 )
@@ -174,9 +175,14 @@ class Page(HTMLParser):
         return self.starts[line - 1] + column
 
     def handle_comment(self, data):
-        self.tokens[self.position()] = len(data) + len("<!---->")
-        if not self.source.startswith("<!--", self.position()):  # "</3>" or "<!x>" also end up here
-            self.fail("a < that starts no tag; write &lt; or remove it", self.position())
+        at, whole = self.position(), f"<!--{data}-->"
+        self.tokens[at] = len(whole)
+        if not self.source.startswith("<!--", at):  # "</3>" or "<!x>" also end up here
+            self.fail("a < that starts no tag; write &lt; or remove it", at)
+        elif not self.source.startswith(whole, at):  # older parsers also end a comment at "-- >"
+            self.fail("a comment that ends in an odd way; write comments as <!-- text -->", at)
+        elif self.here.tag in ("title", "style"):  # there a browser reads it as text, up to the end tag
+            self.fail(f"a comment inside <{self.here.tag}>; move it out", at)
 
     def handle_decl(self, decl):
         self.tokens[self.position()] = 1
@@ -512,9 +518,10 @@ def scheme_of(url):
 
 def loads_something(css):
     """Whether CSS asks for a file. Comments stay in: dropping them can hide a real url()."""
-    plain = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m[1], 16), 0x10FFFF)), css)
+    plain = css.replace("\r\n", "\n")
+    plain = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m[1], 16), 0x10FFFF)), plain)
     plain = plain.replace("\\", "").lower()
-    return "@import" in plain or re.search(r"(?:url|src|image-set|image)\((?!\s*['\"]?#)", plain)
+    return re.search(r"@import|(?:src|image-set|image)\(|url\((?!\s*['\"]?#)", plain) is not None
 
 
 def policy_is_first(spec):
@@ -523,7 +530,7 @@ def policy_is_first(spec):
     for tag in ("html", "head", "meta"):
         for child in node.children:
             if isinstance(child, str):
-                if child.strip():
+                if child.strip(BLANKS):
                     return False
             elif tag == "meta" and list(child.attrs) == ["charset"] and child.tag == "meta" and step == 0:
                 step = 1
@@ -535,7 +542,7 @@ def policy_is_first(spec):
         else:
             return False
     return (node.attrs.get("http-equiv", "").lower() == "content-security-policy"
-            and " ".join(node.attrs.get("content", "").split()).rstrip("; ") == CSP)
+            and re.sub(f"{SPACE}+", " ", node.attrs.get("content", "")).strip("; ") == CSP)
 
 
 def safety_problems(spec):

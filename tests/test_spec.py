@@ -423,7 +423,9 @@ class Safety(SpecCase):
 
     def test_css(self):
         cases = ("@import 'https://example.com/x.css';", "p{background:u\\72l(https://example.com/x)}",
-                 'p::before{content:"/*";background:url(https://example.com/x);content:"*/"}')
+                 'p::before{content:"/*";background:url(https://example.com/x);content:"*/"}',
+                 "p{background:u\\72\r\nl(https://example.com/x)}",
+                 "p{background:image-set('#a' 1x, 'https://example.com/x' 2x)}")
         for css in cases:
             with self.subTest(css):
                 write(self.path, read(EXAMPLE))
@@ -447,8 +449,13 @@ class Safety(SpecCase):
                     self.put(markup, render=False)
                     self.assertRegex(run("check")[1], expected)
                     self.assertEqual(run("render", self.path)[0], 1)
-        write(self.path, read(EXAMPLE))
-        self.change("<title>", "<title><b>x</b>", render=False)
+        for markup in ("<b>x</b>", "<!-- </title><p>x</p> -->", "<!-- x -->"):
+            with self.subTest(markup):
+                write(self.path, read(EXAMPLE))
+                self.change("<title>", "<title>" + markup, render=False)
+                self.assertEqual(run("check")[0], 1)
+        # Older parsers end the comment at "-- >", newer ones and browsers don't. Neither may miss the image.
+        self.put('<!-- x -- ><p>y</p><!-- --><img alt="" src="x">', render=False)
         self.assertEqual(run("check")[0], 1)
 
     def test_plain_comments_are_fine(self):
@@ -470,6 +477,9 @@ class Safety(SpecCase):
             "after the style": without.replace("</style>\n", "</style>\n" + policy),
             "in the body": without.replace("<header>", policy + "<header>"),
             "after text": text.replace("<head>", "x<head>"),
+            "after a space only Python ignores": text.replace("<head>", "&nbsp;<head>"),
+            "after an em space": text.replace("<head>\n", "<head>\u2003\n"),
+            "with an em space in it": text.replace("default-src 'none'", "default-src\u2003'none'"),
         }
         for name, page in cases.items():
             with self.subTest(name):
