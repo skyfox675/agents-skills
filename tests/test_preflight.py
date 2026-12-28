@@ -148,9 +148,9 @@ class PreFlight(unittest.TestCase):
         self.assertLight(self.fly(), "🔴", "gh not signed in")
 
     def test_claude_limits(self):
-        self.write("home/.claude/settings.json", json.dumps({"env": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4"}, "disableAllHooks": True}))
-        output = self.fly(CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="1")
-        for words in ("sub-agents 4 at once", "depth 1 level", "permissions asks before commands", "hooks turned off"):
+        self.write("home/.claude/settings.json", json.dumps({"env": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4"}, "disableAllHooks": True, "disableWorkflows": True}))
+        output = self.fly(CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="2")
+        for words in ("sub-agents 4 at once", "depth 2 levels", "permissions asks before commands", "workflows turned off", "hooks turned off"):
             self.assertLight(output, "🟡", words)
 
     def test_secrets_and_repo_text_stay_out(self):

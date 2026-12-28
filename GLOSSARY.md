@@ -8,6 +8,8 @@ An arbitrary allocation of one project's compute on one machine. A laptop, a des
 
 A slot is not a CPU core and not a container. It is a number you pick, based on what the machine can actually stand: memory, disk, how many test suites can run at once before everything starts thrashing. One slot holds one concurrent unit of agent work. `/dispatch 8` means eight agents at once, because you decided this box can carry eight.
 
+A repo has one count of slots for building, and everyone who starts an implementer shares it: `pr-dispatcher`, `/dispatch` and a director's project. A ticket takes a slot when it is claimed and gives it back when its PR opens. The count is 3 until the user changes it.
+
 Slots have kinds, and the split matters:
 
 - **dev** slots pick up new issues.
@@ -42,7 +44,7 @@ The watchers in this repo:
 - `deploy-watcher` keeps the integration environment's deploy green: re-runs a transient red, fixes a real one forward, never reverts.
 - `branch-ff` keeps the primary checkout fast-forwarded so fresh worktrees start from a current base.
 
-`dev-director` isn't a watcher. It is the user's single contact: it passes requests to sub-agents, starts the lanes as background sessions, brings back news, and does none of the work.
+`dev-director` isn't a watcher. It is a [director](#director).
 
 Lanes never cross, and that restraint is the whole design. A watcher that notices something outside its lane logs it and moves on. Two watchers reaching for the same PR is how you get a race and a force-push.
 
@@ -123,6 +125,22 @@ A design snapshot from `figma-specs` is not a spec in this sense. It records wha
 See `writing-specs`, and `spelunking-specs` for getting specs out of existing code.
 
 ## Supporting terms
+
+### director
+
+The agent that owns an area and is the user's contact for it, such as `dev-director` for one repo. It takes requests, plans, asks the user and passes the work on. It does none of the work itself. A director is a session of its own, because only a session can ask the user something, keep a schedule or run a workflow.
+
+### fleet
+
+Several directors that one `fleet-operator` connects to the user, usually one per repo. The operator passes requests and news back and forth. It never plans for a director, and it can't approve anything for the user.
+
+### project
+
+Work that is too big for a handful of tickets. A director plans it, the user says yes once, and many agents build it at once. Its parent ticket holds the plan, so any later session can go on from there.
+
+### wave
+
+The tickets of a project that can be built at the same time: none waits for another, and no two touch the same files. The next wave starts when the pull requests it needs are merged.
 
 ### lane
 

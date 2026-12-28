@@ -1,0 +1,19 @@
+[
+  {"query": "We need reservations end to end: search, booking, emails, admin. Plan it and put a swarm of agents on it.", "should_trigger": true, "expected": "directing-projects", "note": "Large, and asks for many agents."},
+  {"query": "Use a workflow to build these nine tickets at the same time.", "should_trigger": true, "expected": "directing-projects", "note": "Many issues, side by side."},
+  {"query": "Move all 14 report pages to the new table component, as fast as you can.", "should_trigger": true, "expected": "directing-projects", "note": "Many independent pieces and a hurry."},
+  {"query": "This project has three workstreams that depend on each other. Give each one a lead.", "should_trigger": true, "expected": "directing-projects", "note": "One project-lead per workstream."},
+  {"query": "Split the loans rewrite into waves and show me the plan before anyone starts.", "should_trigger": true, "expected": "directing-projects", "note": "Planning in waves with one yes."},
+  {"query": "How is the reservations project going, and can the next wave start?", "should_trigger": true, "expected": "directing-projects", "note": "Following a running project."},
+  {"query": "Can we get this big feature done faster by running more implementers in parallel?", "should_trigger": true, "expected": "directing-projects", "note": "More builders, within the slots."},
+  {"query": "Stop the reservations project and clean up what it claimed.", "should_trigger": true, "expected": "directing-projects", "note": "Ending a project."},
+
+  {"query": "The export button does nothing. Get it fixed.", "should_trigger": false, "expected": "request-intake", "note": "One bug."},
+  {"query": "Keep three slots busy with whatever is in the backlog.", "should_trigger": false, "expected": "orchestrating-slots", "note": "The normal backlog."},
+  {"query": "Send an agent at issue 12.", "should_trigger": false, "expected": "dispatching-subagents", "note": "One issue, one implementer."},
+  {"query": "How much work is issue 40?", "should_trigger": false, "expected": "technical-recon", "note": "Sizing only."},
+  {"query": "Start the flake hunter.", "should_trigger": false, "expected": "directing-lanes", "note": "A lane."},
+  {"query": "Which of my repos have a director running?", "should_trigger": false, "expected": "directing-fleets", "note": "Several repos."},
+  {"query": "Write a spec for reservations.", "should_trigger": false, "expected": "writing-specs", "note": "A spec, not the build."},
+  {"query": "Draw a project timeline for the board meeting.", "should_trigger": false, "expected": null, "note": "A document, no code to build."}
+]

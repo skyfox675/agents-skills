@@ -1,0 +1,19 @@
+[
+  {"query": "Start the fleet for all my repos.", "should_trigger": true, "expected": "directing-fleets", "note": "Several directors at once."},
+  {"query": "Fleet status: which directors are up and who needs me?", "should_trigger": true, "expected": "directing-fleets", "note": "Status over all repos."},
+  {"query": "Add library-web to the fleet with its own dev-director.", "should_trigger": true, "expected": "directing-fleets", "note": "Changes the list of directors."},
+  {"query": "The loan export needs a new API field in library-app and a button in library-web. Get both built.", "should_trigger": true, "expected": "directing-fleets", "note": "One request that spans two repos."},
+  {"query": "Be the fleet operator. I want one place to ask for work in any of my projects.", "should_trigger": true, "expected": "directing-fleets", "note": "Names the agent this skill backs."},
+  {"query": "I want a director for our infrastructure repo that never applies anything without asking.", "should_trigger": true, "expected": "directing-fleets", "note": "The template for a director of your own."},
+  {"query": "Stop the director in library-web but leave its lanes running.", "should_trigger": true, "expected": "directing-fleets", "note": "Stopping one director."},
+  {"query": "Pass this on to whoever looks after the handbook repo: page 3 is out of date.", "should_trigger": true, "expected": "directing-fleets", "note": "Routing a request to the director that owns it."},
+
+  {"query": "Start the PR lanes in this repo.", "should_trigger": false, "expected": "directing-lanes", "note": "Lanes of one repo."},
+  {"query": "This feature is about twelve tickets. Have several agents build it at once.", "should_trigger": false, "expected": "directing-projects", "note": "Large work inside one repo."},
+  {"query": "Where in the code is the late fee calculated?", "should_trigger": false, "expected": "request-intake", "note": "A question about one repo."},
+  {"query": "Fill four slots and work the queue.", "should_trigger": false, "expected": "orchestrating-slots", "note": "Slots in one session."},
+  {"query": "Create an agent team with a reviewer and a tester.", "should_trigger": false, "expected": null, "note": "Agent teams are a different feature."},
+  {"query": "Write a service that tracks our fleet of delivery vans.", "should_trigger": false, "expected": null, "note": "Another meaning of fleet."},
+  {"query": "Check whether my computer is ready for the agents.", "should_trigger": false, "expected": "pre-flight", "note": "A check of the computer."},
+  {"query": "Release the lock on issue 12.", "should_trigger": false, "expected": "gh-issue-locking", "note": "One claim."}
+]

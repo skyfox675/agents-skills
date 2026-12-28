@@ -73,7 +73,9 @@ These power the commands above, plus the `/loop` watcher and CI-hunter lanes, so
 | `fast-forwarding-branches` | Keeps the primary checkout fast-forwarded on a loop, so every worktree an agent cuts starts from a current base. When the pull is blocked it alerts and changes nothing. |
 | `request-intake` | How `dev-director` takes any request, passes it to the right sub-agent, brings back questions and answers, and follows it until it's merged. Only routes. Claude Code only. |
 | `directing-lanes` | How `dev-director` starts the lanes as background sessions, checks on them and stops them. Has a script that never starts a lane twice. Claude Code only. |
-| `orchestrating-slots` | The N-slot loop that keeps a fixed number of agents working the queue. |
+| `directing-projects` | How `dev-director` plans a large piece of work, gets one yes, and has many agents build it at once within the slots: with the `build-issues` workflow or a `project-lead` per workstream. Claude Code only. |
+| `directing-fleets` | How `fleet-operator` runs one director per repo, passes requests to them and splits work that spans repos. Has a script that keeps the list and never starts a director twice, and a template for your own directors. Claude Code only. |
+| `orchestrating-slots` | The N-slot loop that keeps a fixed number of agents working the queue. Its script `slots.py` counts the slots and claims issues, so that every agent in the repo keeps to one limit. |
 | `gh-issue-filing` · `jira-issue-filing` | How to write a ticket an agent can build without asking a single follow-up question. |
 | `gh-issue-locking` · `jira-issue-locking` | Claims and locks tickets so two people never double-work the same one. |
 | `gh-issue-labels` · `jira-issue-fields` | The label and field control plane: priority, model tier, do-not-touch holds. |

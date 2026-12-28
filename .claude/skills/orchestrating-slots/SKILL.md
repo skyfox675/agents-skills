@@ -17,10 +17,11 @@ Operator logins are never hardcoded: resolve yours at runtime with `ME=$(gh api 
 
 ## The slot model
 
-- **A slot is one concurrent unit of agent work**: an implementer dispatch, a rescue, a review-thread sweep. Recon agents take no slot: they only read the repo and open no PR, and "Keeping the queue fed" caps them. The operator sets N via `<slot-count>`; default 2–3 when unstated.
+- **A slot is one concurrent unit of agent work**: an implementer dispatch, a rescue, a review-thread sweep. Recon agents take no slot: they only read the repo and open no PR, and "Keeping the queue fed" caps them. The operator sets N (`<slot-count>`, else 3).
 - **A slot is held from claim-lock placement until the PR is somebody else's job.** If the `pr-checks` and `pr-comments` lanes run on the repo, the slot frees as soon as the PR is open and verified. If they don't, you drive the PR yourself, so it holds the slot until it closes. Either way the claim lock stays until the PR closes.
+- **One count for the whole repo**, shared by `pr-dispatcher`, `/dispatch` and directors' projects: no claim, no implementer. On GitHub, count and claim with `scripts/slots.py` ([how](references/shared-slots.md)).
 - **Lanes split risk.** Leaf work (low conflict risk — isolated features, single-surface fixes) fills autonomously up to its cap. Plumbing work (shared infrastructure, high conflict risk — CI config, shared schemas, lockfiles) is capped at 1 and dispatched only after an explicit operator `dispatch #N`. That cap counts open PRs, lanes or not: it serializes the changes most likely to conflict. If the operator closes a plumbing PR, detect the close next round, free the slot, and return the issue to the queue.
-- **The operator throttles by chat phrase.** "Keep your slots filled" / "continue more work" authorizes filling to cap. "Drive one PR at a time" / "hold" means back off to 1 in-flight until re-greenlit. Recognizing these phrases removes ambiguity and stops you re-flooding a queue the operator just asked you to drain.
+- **The operator throttles by chat phrase.** "Keep your slots filled" / "continue more work" authorizes filling to cap. "Drive one PR at a time" / "hold" means back off to 1 in-flight until re-greenlit.
 - **Event-driven is the default mode**: no cron, react to tracker/CI state as it changes, reserve headroom for inbound events. A fixed-cadence loop (recurring trigger every ~5 min for queue watch, ~30 min for full rounds) is the alternative when the harness supports scheduled wakeups — see "Fixed-cadence alternative" below.
 
 ## Session opening sequence
@@ -91,7 +92,7 @@ Declare a queue backup only when **all three** hold:
 
 Response to a true backup: **stop dispatching** (every added PR makes a jammed queue strictly worse), investigate the head of the queue (is the lead PR stuck? is `<integration-branch>` itself red?), and audit for the undeclared-dependency class (below).
 
-Explicitly *not* a backup: 2–4 PRs in flight while CI works through them (normal when CI takes 10–15 minutes each), and cancelled-run shadows with a parallel green run for the same SHA. The negative criteria matter as much as the positive — without them orchestrators halt on normal churn or keep dispatching into real jams. Recalibrate the thresholds to your project's actual CI runtime.
+Explicitly *not* a backup: 2–4 PRs in flight while CI works through them (normal when CI takes 10–15 minutes each), and cancelled-run shadows with a parallel green run for the same SHA. Without these, orchestrators halt on normal churn. Recalibrate the thresholds to your project's actual CI runtime.
 
 **Gated-queue hold:** when every open PR is waiting on one fix landing (a lint-rule change, a dep promotion, a broken required check), hold your free slots even though they're free — new PRs just accumulate rebase thrash behind the gate. Resume filling once it clears.
 
@@ -147,8 +148,6 @@ Triage misclassification is corrected by these human overrides — never by the 
 **The bare `fix` trigger.** When the operator opens chat with `fix` and no specific issue: pull the next N (default 5) open issues using the opening-sequence selection query (any label is fair game; the exclusions and the assignees-empty filter still apply), confirm no open PR references each, **lock each candidate per the issue-locking skill before dispatching**, then dispatch one sub-agent per locked issue in parallel. You never write the fixes yourself in this mode and never approve your own agents' PRs — staying free to monitor is the point. If the operator names a specific issue or keyword, scope to that, but still lock first and dispatch rather than fixing inline.
 
 ## What to self-handle, and what never to dispatch
-
-Slot economics: a slot spent on mechanical work is a slot a real fix can't use.
 
 **Never dispatch:**
 - PR-babysit agents that poll auto-merge or a running pipeline — auto-merge already does the waiting; a poller burns tokens in no-op loops. Dispatch only on an actual CI failure or a real rebase conflict.

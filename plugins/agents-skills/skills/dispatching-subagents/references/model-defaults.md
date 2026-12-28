@@ -34,8 +34,8 @@ Each agent file sets its own `effort`. An operator's chat instruction or an `age
 | Effort | Agents | Why |
 |---|---|---|
 | **low** | `scout`, `builder` | a lookup or a small edit; there is little to work out |
-| **medium** | `dev-director`, `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `branch-ff`, `verifier`, `design-mapper` | follows a written procedure, with some judgement on each item |
-| **high** | `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
+| **medium** | `fleet-operator`, `dev-director`, `pr-dispatcher`, `pr-comments`, `pr-cleanup`, `branch-ff`, `verifier`, `design-mapper` | follows a written procedure, with some judgement on each item |
+| **high** | `project-lead`, `implementer`, `reviewer`, `pr-rescuer`, `diagnostician`, `pr-checks`, `deploy-watcher` | writes code or finds a root cause, where a mistake is expensive |
 | **xhigh** | `ci-flake-hunter`, `ci-speed-hunter`, `token-bleed-hunter`, `spelunker` | long investigations across many runs, sessions or files, on the premium tier |
 
 Claude Code reads `effort` from the agent file when the agent runs as a sub-agent. A session started with `--agent` ignores it, so pass `--effort` there. `make sync-agents` writes it to Codex as `model_reasoning_effort`, except for `implementer`: in Codex the file beats the caller, and the issue's label must win. For the premium agents it also goes into Cursor's model line. Otherwise the tools document no effort field for agents, so theirs run at the tool's default. In Codex the premium agents keep the session's model, because its premium model isn't on every plan.

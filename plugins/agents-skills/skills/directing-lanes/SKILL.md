@@ -61,7 +61,7 @@ Never pass a lane a permission mode, and never turn permission checks off to get
 
 ## Watch
 
-Only if the operator chose it. Create one schedule with `CronCreate`: every 30 minutes, with the prompt `check lanes: <the lanes you started>`. If you also follow requests for the user (the `request-intake` skill), they go in the same prompt. The prompt carries the list, so it survives a compacted context. Look at `CronList` first and never keep two: to change the prompt, delete the schedule and create it again.
+Only if the operator chose it. Create one schedule with `CronCreate`: every 30 minutes, with the prompt `check lanes: <the lanes you started>`. If you also follow requests (the `request-intake` skill) or a project (the `directing-projects` skill), they go in the same prompt. The prompt carries the list, so it survives a compacted context. Look at `CronList` first and never keep two. A schedule ends by itself after 30 days, so create it again when you see that it's gone. To change the prompt, delete the schedule and create a new one.
 
 At each check, run `status` and act on the lanes in the prompt:
 

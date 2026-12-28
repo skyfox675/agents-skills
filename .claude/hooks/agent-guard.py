@@ -15,15 +15,18 @@ import json
 import os
 import re
 import signal
+import subprocess
 import sys
 
 PUSHERS = {"implementer", "pr-rescuer", "pr-checks", "pr-comments", "pr-cleanup", "deploy-watcher",
            "ci-flake-hunter", "ci-speed-hunter", "token-bleed-hunter"}
 READERS = {"reviewer", "diagnostician"}
-ROUTERS = {"dev-director"}
-GUARDED = PUSHERS | READERS | ROUTERS | {"branch-ff"}
+ROUTERS = {"dev-director", "fleet-operator", "project-lead"}
+DISPATCHERS = {"pr-dispatcher", "project-lead"}  # they start implementers, each in a slot
+GUARDED = PUSHERS | READERS | ROUTERS | DISPATCHERS | {"branch-ff"}
 
 PASS_ON = "this agent only routes. Give the work to a sub-agent, or leave it to its lane."
+SLOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "orchestrating-slots", "scripts", "slots.py")
 
 SHELLS = {"bash", "sh", "zsh", "dash"}
 PRINTERS = {"echo", "printf", "grep", "rg"}  # their arguments are text, not a command
@@ -255,6 +258,39 @@ def aws_problem(agent, args):
     return None
 
 
+def slots_problem(issues):
+    """Ask slots.py whether the claims fit the repo's slots. If it can't tell, the call goes through."""
+    try:
+        done = subprocess.run([sys.executable, SLOTS, "check", *issues], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True, timeout=8)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return "no implementer without a slot: %s." % done.stderr.strip() if done.returncode == 1 else None
+
+
+def spawn_problem(agent, tool, tool_input):
+    """An implementer needs a claimed issue and a free slot, whichever way it is started."""
+    if tool == "Workflow":
+        if "implementer" in str(tool_input.get("script", "")):
+            return "implementers in a workflow run only through build-issues, which keeps to the slots."
+        if str(tool_input.get("name", "")).split(":")[-1] != "build-issues":
+            return None
+        try:
+            wanted = tool_input.get("args") or {}
+            wanted = json.loads(wanted) if isinstance(wanted, str) else wanted
+            issues = [str(one["issue"]).lstrip("#") for one in wanted["issues"]]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return "build-issues needs args with slots and issues, as the directing-projects skill shows."
+        return slots_problem(issues) if all(issue.isdigit() for issue in issues) else None  # Jira keys: nothing to ask
+    if str(tool_input.get("subagent_type", "")).split(":")[-1] != "implementer":
+        return None
+    if agent == "implementer":
+        return "one slot, one implementer. Do the work yourself, with scout and reviewer to help."
+    if agent not in DISPATCHERS:
+        return "a director doesn't start implementers. Leave the issue to pr-dispatcher, or follow the directing-projects skill."
+    return slots_problem(re.findall(r"gh issue view #?(\d+)", str(tool_input.get("prompt", "")))[:1])
+
+
 CHECKS = {"git": git_problem, "gh": gh_problem, "aws": aws_problem}
 
 
@@ -267,7 +303,9 @@ def problem(agent, tool, tool_input):
         if agent in READERS and "/.claude/agent-memory/" not in path:
             return "this agent is read-only. The only files it may write are its own memory notes."
         return None
-    if tool == "Bash":
+    if tool in ("Agent", "Task", "Workflow"):
+        return spawn_problem(agent, tool, tool_input) if agent in ROUTERS | DISPATCHERS | {"implementer"} else None
+    if tool == "Bash" and agent != "pr-dispatcher":
         for program, args in programs(tool_input.get("command", "")):
             reason = CHECKS[program](agent, args)
             if reason:
@@ -291,7 +329,7 @@ def main():
         return 0
     if hasattr(signal, "SIGALRM"):  # answer before the hook's own timeout, which would let the call through
         signal.signal(signal.SIGALRM, give_up)
-        signal.alarm(5)
+        signal.alarm(5 if tool == "Bash" else 9)
     try:
         reason = problem(agent[len(prefix):], tool, tool_input)
     except (RecursionError, TimeoutError):

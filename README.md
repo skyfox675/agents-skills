@@ -60,7 +60,9 @@ claude --agent agents-skills:dev-director --effort medium start
 
 Bring it a question, a bug, a feature or a stuck pull request. It passes the work to other agents, comes back with their questions and answers, and tells you when something is merged. It never writes code itself.
 
-It can also keep a crew working in the background: one agent builds tickets, others fix failing checks, answer review comments and clean up. [Agents and lanes](docs/agents-and-lanes.md) explains who does what.
+It can also keep a crew working in the background: one agent builds tickets, others fix failing checks, answer review comments and clean up. For a large project it shows you a plan first, and after your yes [many agents build it at once](docs/agents-and-lanes.md#large-projects-many-builders-at-once).
+
+If you have several repos, start [`fleet-operator`](docs/agents-and-lanes.md#fleet-operator-several-repos) in the folder above them. It runs a [director](GLOSSARY.md#director) for each one and passes your requests on. [Agents and lanes](docs/agents-and-lanes.md) explains who does what.
 
 ## Good to know before you let it run
 
@@ -74,6 +76,7 @@ It can also keep a crew working in the background: one agent builds tickets, oth
 
 - Everything is Markdown in `.claude/`, plus a few Python scripts. `make sync` generates the copies for the other tools and the plugins.
 - `/gh-issue` reads the code first, so the ticket has `file:line` evidence and acceptance criteria an agent can build from.
+- One number limits how many agents build at once in a repo, whoever starts them. It is 3 until you change it.
 - `/dispatch` gives each ticket its own agent, git worktree and branch. The agent writes tests first and opens a PR.
 - The label `agent-claimed` keeps two agents off the same ticket. Put `do-not-dispatch` on one that agents should leave alone.
 - In Claude Code a hook stops the agents that push code from using `--no-verify`, a force-push without a lease, or `gh pr merge --admin`. It catches slips and is not a sandbox.
@@ -96,9 +99,9 @@ It can also keep a crew working in the background: one agent builds tickets, oth
 
 - [Setup](docs/setup.md): other tools, installing by hand, connecting Jira, AWS, browsers and Figma
 - [Commands and skills](docs/commands-and-skills.md): the full list
-- [Agents and lanes](docs/agents-and-lanes.md): `dev-director`, the background crew, what each agent may do
+- [Agents and lanes](docs/agents-and-lanes.md): `dev-director`, large projects, several repos, the background crew, what each agent may do
 - [Models and cost](.claude/skills/dispatching-subagents/references/model-defaults.md): which model does which job
-- [Glossary](GLOSSARY.md): the exact meaning of [slot](GLOSSARY.md#slot), [dispatcher](GLOSSARY.md#dispatcher), [watcher](GLOSSARY.md#watcher), [hunter](GLOSSARY.md#hunting), [flake](GLOSSARY.md#flake), [token bleed](GLOSSARY.md#token-bleed) and [spec](GLOSSARY.md#spec)
+- [Glossary](GLOSSARY.md): the exact meaning of [slot](GLOSSARY.md#slot), [dispatcher](GLOSSARY.md#dispatcher), [watcher](GLOSSARY.md#watcher), [hunter](GLOSSARY.md#hunting), [flake](GLOSSARY.md#flake), [token bleed](GLOSSARY.md#token-bleed), [spec](GLOSSARY.md#spec), [director](GLOSSARY.md#director), [fleet](GLOSSARY.md#fleet) and [project](GLOSSARY.md#project)
 - [Git hooks](hooks/README.md): templates that check commits for secrets and format, for any repo
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 

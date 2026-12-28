@@ -549,7 +549,7 @@ def claude(repo):
     small = hasattr(os, "sysconf") and "SC_PHYS_PAGES" in os.sysconf_names and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") <= 4 * 2 ** 30
     for name, variable, default, least, unit, why in (
             ("sub-agents", "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "20" if older(version, "2.1.349") else "32" if small else "64", 8, "at once", "a busy dispatcher runs out"),
-            ("depth", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "1" if old else "3", 2, "levels", "workers start their own sub-agents")):
+            ("depth", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "1" if old else "3", 3, "levels", "a project lead's builders start helpers")):
         value = str(env(variable) or "")
         value = value if re.fullmatch(r"[1-9]\d*", value) else default
         low = int(value) < least
@@ -559,6 +559,8 @@ def claude(repo):
     found.append(item("CLAUDE", "permissions", "warn" if asks else "ok", "asks before commands" if asks else mode, "/config, permission mode auto" if asks else "", "a lane waits until you answer" if asks else ""))
     if first("disableAgentView") or env("CLAUDE_CODE_DISABLE_AGENT_VIEW"):
         found.append(item("CLAUDE", "background", "bad", "turned off", "remove disableAgentView from the settings", "dev-director can't start lanes"))
+    if first("disableWorkflows") or env("CLAUDE_CODE_DISABLE_WORKFLOWS"):
+        found.append(item("CLAUDE", "workflows", "warn", "turned off", "remove disableWorkflows from the settings", "a large project builds slower"))
     if first("disableAllHooks"):
         found.append(item("CLAUDE", "hooks", "warn", "turned off", "remove disableAllHooks from the settings", "agents run without their guard"))
     hidden = [name for name, value in (first("skillOverrides") or {}).items() if value == "off" and name in agent_skills(repo)]

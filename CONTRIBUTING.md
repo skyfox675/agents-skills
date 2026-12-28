@@ -18,6 +18,7 @@ Canonical sources live under `.claude/`:
 - Skills: `.claude/skills/<name>/SKILL.md`
 - Commands: `.claude/commands/<name>.md`
 - Agents: `.claude/agents/<name>.md`
+- Workflows (Claude Code only): `.claude/workflows/<name>.js`
 
 Commands and agents are **generated** into the Cursor, Copilot, Kiro, OpenCode, and Codex homes (`.cursor/`, `.github/prompts/`, `.github/agents/`, `.kiro/agents/`, `.opencode/agents/`, `.codex/agents/`, `.codex/prompts/`). **Never hand-edit those mirrors.** After editing a command or agent:
 
