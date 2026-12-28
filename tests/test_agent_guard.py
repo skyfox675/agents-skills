@@ -4,7 +4,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, ".claude", "hooks", "agent-guard.py")
@@ -81,6 +83,8 @@ BLOCKED = {
         "gh pr -R library/loans review 12 --approve",
         "gh pr review 12 --approve=true",
     ],
+    "fleet-operator": ["git commit -m x", "gh pr merge 12"],
+    "project-lead": ["git push", "gh pr create --fill", "gh pr merge 12 --auto"],
     "dev-director": [
         "git commit -m x", "git push", "gh pr create --fill", "gh pr merge 12 --auto", "gh issue create --title x",
     ],
@@ -145,6 +149,7 @@ ALLOWED = {
         "gh pr review 12 --comment --body 'a -a flag is missing'", "gh pr review 12 --request-changes -b '-a'",
         "gh pr diff 12", "git diff origin/main...HEAD",
     ],
+    "project-lead": ["gh issue view 12", "gh issue edit 12 --remove-label blocked", "git -C /w status", "gh pr view 13"],
     "dev-director": [
         "gh issue view 12", "gh pr list", "gh issue comment 12 --body 'Yes, for members too.'",
         "gh issue edit 12 --remove-label blocked", "git status",
@@ -179,6 +184,80 @@ class AgentGuard(unittest.TestCase):
             for command in commands:
                 with self.subTest(agent=agent, command=command):
                     self.assertIsNone(guard.problem(agent, "Bash", {"command": command}))
+
+    def test_directors_do_not_start_implementers(self):
+        for agent in ("dev-director", "fleet-operator", "implementer"):
+            for tool in ("Agent", "Task"):
+                self.assertTrue(guard.problem(agent, tool, {"subagent_type": "agents-skills:implementer", "prompt": "x"}), agent)
+            self.assertIsNone(guard.problem(agent, "Agent", {"subagent_type": "scout", "prompt": "x"}), agent)
+        self.assertIsNone(guard.problem("pr-checks", "Agent", {"subagent_type": "pr-rescuer", "prompt": "x"}))
+        self.assertTrue(guard.problem("dev-director", "Workflow", {"script": "agent('x', {agentType: 'implementer'})"}))
+        self.assertIsNone(guard.problem("dev-director", "Workflow", {"script": "agent('look')"}))
+        self.assertIsNone(guard.problem("dev-director", "Workflow", {"name": "deep-research", "args": "x"}))
+        self.assertIsNone(guard.problem("some-other-agent", "Agent", {"subagent_type": "implementer"}))
+
+    def test_no_implementer_without_a_slot(self):
+        """slots.py says yes (0), no (1), or that it can't tell (2)."""
+        build = {"name": "agents-skills:build-issues", "args": {"slots": 2, "issues": [{"issue": "#12"}, {"issue": "13"}]}}
+        lead = {"subagent_type": "implementer", "prompt": "Run `gh issue view 12 --comments`. Then #99."}
+        with tempfile.TemporaryDirectory() as folder:
+            script, asked = os.path.join(folder, "slots.py"), os.path.join(folder, "asked")
+            with unittest.mock.patch.object(guard, "SLOTS", script):
+                self.assertIsNone(guard.problem("project-lead", "Agent", lead), "without slots.py nothing is known")
+                for code, blocked in ((0, False), (1, True), (2, False)):
+                    with open(script, "w") as file:
+                        file.write("import sys; open(%r, 'w').write(' '.join(sys.argv[1:])); print('4 slots are held', file=sys.stderr); sys.exit(%d)" % (asked, code))
+                    for agent, tool, call, question in (
+                            ("dev-director", "Workflow", build, "check 12 13"), ("project-lead", "Agent", lead, "check 12"),
+                            ("pr-dispatcher", "Agent", lead, "check 12"), ("pr-dispatcher", "Agent", dict(lead, prompt="LIB-4"), "check"),
+                            ("dev-director", "Workflow", dict(build, args=json.dumps(build["args"])), "check 12 13")):
+                        reason = guard.problem(agent, tool, call)
+                        self.assertEqual(bool(reason), blocked, (agent, code))
+                        self.assertIn("4 slots are held" if blocked else "None", str(reason))
+                        with open(asked) as file:
+                            self.assertEqual(file.read(), question)
+                jira = {"name": "build-issues", "args": {"slots": 1, "issues": [{"issue": "LIB-12"}]}}
+                with open(script, "w") as file:
+                    file.write("raise SystemExit(1)")
+                self.assertIsNone(guard.problem("dev-director", "Workflow", jira))
+        for args in (None, {}, {"issues": 3}, "not json"):
+            self.assertIn("needs args", guard.problem("dev-director", "Workflow", {"name": "build-issues", "args": args}))
+
+    def test_no_way_around_the_slots_in_a_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def write(name, text):
+                path = os.path.join(folder, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as file:
+                    file.write(text)
+                return path
+            with open(os.path.join(ROOT, ".claude", "workflows", "build-issues.js")) as file:
+                copy = write("scripts/build-issues-wf_1.js", file.read())  # where Claude Code keeps the script of a run
+            builds = write("own.js", "agent('x', {agentType: 'implementer'})")
+            looks = write("look.js", "agent('look')")
+            write(".claude/workflows/all.js", "export const meta = { name: 'build-all' }\nagent('x', {agentType: 'implementer'})")
+            write(".claude/workflows/look.js", "export const meta = { name: 'look' }\nagent('look')")
+            slots = write("slots.py", "import sys; sys.exit('12' in sys.argv[2:] and 'claim #12 first')")
+            args = {"slots": 1, "issues": [{"issue": "#12"}]}
+            blocked = [{"scriptPath": builds}, {"scriptPath": os.path.join(folder, "gone.js")}, {"scriptPath": builds, "name": "look"},
+                       {"scriptPath": copy, "args": args}, {"scriptPath": copy}, {"name": "build-all"},
+                       {"script": "await workflow('build-issues', args)"}, {"script": "agent('look')", "name": "build-issues", "args": args},
+                       {"name": "build-issues", "args": {"slots": 2, "issues": [{"issue": "#12"}, {"issue": "LIB-1"}]}},
+                       {"name": "build-issues", "args": {"slots": 1, "issues": [{"issue": "12 "}]}}]
+            free = [{"scriptPath": looks}, {"name": "look"}, {"name": "deep-research"}, {"script": "agent('look')"},
+                    {"scriptPath": copy, "resumeFromRunId": "wf_abc123", "args": {"slots": 1, "issues": [{"issue": "#13"}]}},
+                    {"name": "build-issues", "args": {"slots": 1, "issues": [{"issue": "LIB-1"}]}}]
+            with unittest.mock.patch.object(guard, "SLOTS", slots), unittest.mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": folder, "HOME": folder}):
+                for call in blocked:
+                    self.assertTrue(guard.problem("dev-director", "Workflow", call), call)
+                for call in free:
+                    self.assertIsNone(guard.problem("dev-director", "Workflow", call), call)
+
+    def test_the_slot_script_is_where_the_guard_looks(self):
+        for root in (os.path.join(ROOT, ".claude"), os.path.join(ROOT, "plugins", "agents-skills")):
+            self.assertTrue(os.path.exists(os.path.join(root, "workflows", "build-issues.js")))
+        self.assertTrue(os.path.exists(guard.SLOTS))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "plugins", "agents-skills", "skills", "orchestrating-slots", "scripts", "slots.py")))
 
     def test_reads_any_text_quickly(self):
         """Broken shell must not crash the hook or hang it."""

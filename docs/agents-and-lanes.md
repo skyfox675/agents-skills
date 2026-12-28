@@ -2,7 +2,7 @@
 
 An agent is an AI worker with one job. A lane is the one area of work an agent owns, usually on a timer. [Words like slot, watcher and hunter](../GLOSSARY.md) have a fixed meaning here.
 
-Jump to: [the director](#dev-director-one-contact-for-everything) · [run one lane](#run-one-lane) · [all agents](#all-agents) · [what lanes may do](#guard-hook)
+Jump to: [the director](#dev-director-one-contact-for-everything) · [large projects](#large-projects-many-builders-at-once) · [several repos](#fleet-operator-several-repos) · [run one lane](#run-one-lane) · [all agents](#all-agents) · [what lanes may do](#guard-hook)
 
 ## dev-director: one contact for everything
 
@@ -10,7 +10,7 @@ Jump to: [the director](#dev-director-one-contact-for-everything) · [run one la
 claude --agent dev-director --effort medium
 ```
 
-From the plugin, run `claude --agent agents-skills:dev-director --effort medium start`. Then tell it what you want, in your own words. It only routes: sub-agents and lanes do the work, and it brings back their questions, answers and news.
+From the plugin, run `claude --agent agents-skills:dev-director --effort medium start`. Then tell it what you want, in your own words. It doesn't write code: sub-agents and lanes do the work, and it brings back their questions, answers and news.
 
 | You bring | What happens |
 |---|---|
@@ -18,6 +18,7 @@ From the plugin, run `claude --agent agents-skills:dev-director --effort medium 
 | a bug | a sub-agent traces it and files an issue that is ready to build |
 | a feature | you get the questions that matter, then ready issues; with a spec first if the repo has specs |
 | a spec | a sub-agent turns it into the repo's format in a draft PR. Your yes in the chat releases it, and its issues follow |
+| something large | you get a plan, and after your yes [many agents build it at once](#large-projects-many-builders-at-once) |
 | an existing issue, a stuck PR, a broken environment | it goes to the agent or lane that handles it |
 
 Once an issue is in the backlog, the lanes take over: `pr-dispatcher` has it built, and the PR lanes get it merged.
@@ -31,6 +32,56 @@ Once an issue is in the backlog, the lanes take over: `pr-dispatcher` has it bui
 `claude agents` lists the lanes and `claude attach <id>` opens one. Ask the director for `status`, or tell it to `stop` a lane or all of them. The lanes keep running when you close the director, and stop when the computer shuts down. They start in your own permission mode, so a lane that needs an approval waits for you.
 
 In a background session, Claude Code keeps file edits out of your main checkout. A lane may therefore be unable to save its memory notes there.
+
+## Large projects: many builders at once
+
+Ask `dev-director` for something that needs more than about five tickets, or say that you want many agents on it. It then works in this order:
+
+1. A sub-agent reads the code and splits the work into tickets and [waves](../GLOSSARY.md#wave). The tickets of one wave don't touch the same files and don't wait for each other.
+2. You see the plan and answer one card: build it all, only the first wave, or only file the tickets. You also choose how many builders run at once. Nothing starts before your yes.
+3. The builders start, up to the free [slots](../GLOSSARY.md#slot). The PR lanes merge what is ready, and the next wave follows.
+
+The director picks how each wave gets built:
+
+| | For | How it works |
+|---|---|---|
+| `build-issues` workflow | many tickets that don't need each other | One `implementer` per ticket, side by side. A `verifier` checks each PR, and a `pr-rescuer` repairs one that doesn't hold, once. Follow it with `/workflows`. |
+| `project-lead` | a few workstreams whose tickets build on each other | One lead per workstream. It settles the shared decisions, runs its own implementers and checks their PRs. Those implementers can start helpers too. |
+
+**Slots are a hard limit.** The repo has one count of builders at once, shared by the project, `pr-dispatcher` and `/dispatch`. A ticket takes a slot when it is claimed, and gives it back when its PR opens. The count is 3 unless you change it: tell the director, or save it for the project with `/project-init`. A [hook](#guard-hook) blocks a builder without a claimed ticket or beyond the count, and the workflow refuses more tickets than slots. The hook works for tickets on GitHub. With Jira the agents count by hand.
+
+**What it costs.** Each ticket is one implementer run and one check. A PR that needs repair takes two more runs. More builders at once finish sooner, and use up your plan's limit faster.
+
+A workflow and the leads end when you close the director. The tickets, claims and PRs stay on GitHub, and the next director goes on from the parent ticket.
+
+## fleet-operator: several repos
+
+If you work in more than one repo, `fleet-operator` is the one place to ask. Start it in the folder above your repos:
+
+```text
+claude --agent agents-skills:fleet-operator --effort medium start
+```
+
+It asks which repos belong to the fleet and starts a director for each, as a [background session](https://code.claude.com/docs/en/agent-view) of its own. Then tell it what you want. It sends the request to the right director and brings back the answer. If something touches several repos, it splits the work, and the repo that owns the shared part goes first.
+
+```text
+fleet-operator            one session, above the repos
+└─ dev-director           one session per repo
+   ├─ pr-dispatcher …     its lanes, each a session of its own
+   │  └─ implementer      builds one ticket
+   │     └─ scout         helps the implementer
+   └─ project-lead        one per workstream of a large project
+      └─ implementer
+         └─ scout
+```
+
+- **Your yes stays yours.** Claude Code never treats a message from another session as your approval. So a director asks for a plan or a merge in its own window. The operator tells you the question and gives you the command that opens it: `claude attach <id>`.
+- **How deep it goes.** From the operator to the last helper that is five levels. Claude Code allows three levels of sub-agents below one session by default, and that is enough, because each director and lane is a session of its own. `/pre-flight` warns you if your limit is lower.
+- **Your own directors.** A fleet can also have a director for infrastructure, security or a handbook. Ask the operator to add one. It works from [this template](../.claude/skills/directing-fleets/references/director-template.md).
+- **The list** of directors is in `.claude/fleet.json`, in the folder where you started the operator. It holds folder names and what each director owns.
+- **It keeps running.** The directors and their lanes go on when you close the operator, and stop when the computer shuts down.
+
+The operator runs best from the plugin. Its folder is usually not a repo, so agents you copied into a project aren't found there.
 
 ## Run one lane
 
@@ -66,7 +117,7 @@ Use the full name and start the loop yourself, because Claude Code ignores `init
 
 ### Session titles
 
-`dev-director`, the PR lanes, `ci-speed-hunter`, `ci-flake-hunter` and `branch-ff` title their session after the lane and the repo, such as `🔄 PR-Checks: library`. To use a name of your own, start the lane with `-n "my name"`.
+`fleet-operator`, `dev-director`, the PR lanes, `ci-speed-hunter`, `ci-flake-hunter` and `branch-ff` title their session after the lane and the repo, such as `🔄 PR-Checks: library`. To use a name of your own, start the lane with `-n "my name"`.
 
 ### Memory
 
@@ -79,10 +130,12 @@ Every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer`
 | Agents | Blocked |
 |---|---|
 | `implementer`, `pr-rescuer`, `pr-checks`, `pr-comments`, `pr-cleanup`, `deploy-watcher`, and the three hunters | `--no-verify`, a force-push without a lease, `gh pr merge --admin` |
-| `implementer` | also `git reset --hard` and `git rebase -i` |
+| `implementer` | also `git reset --hard`, `git rebase -i`, and starting another `implementer` |
 | `deploy-watcher` | also `git revert` |
 | `branch-ff` | anything but a fast-forward |
-| `dev-director` | commits, pushes, new issues and PRs, merging |
+| `fleet-operator`, `dev-director`, `project-lead` | commits, pushes, new issues and PRs, merging |
+| `project-lead`, `pr-dispatcher` | starting an `implementer` without a claimed issue, or beyond the slots |
+| `dev-director` | also starting an `implementer` itself, a `build-issues` run with an unclaimed issue or beyond the slots, and any other workflow that starts implementers |
 | `reviewer` | approving a PR, commits, pushes, and writes outside its own notes |
 | `diagnostician` | AWS calls that change something or read a secret, commits, pushes, new PRs |
 
@@ -99,7 +152,9 @@ These are the workers the commands spawn, plus the single-lane watchers and CI h
 | `reviewer` | workhorse | `/dispatch`, pre-merge | Adversarial diff review, tagged by severity. |
 | `implementer` | workhorse | `/dispatch` dev slots | Builds one issue, writes tests, opens a PR. |
 | `pr-dispatcher` | workhorse | `/loop` dev lane | Keeps dev slots full. Claims groomed issues, spawns `implementer`, and refills the slot as soon as the PR opens. Run it with `pr-checks` and `pr-comments`, which take the PR from there. |
-| `dev-director` | premium | you | Your one contact for a repo. Routes questions, bugs, features and specs to the right sub-agent, reports back, and runs the lanes. Never codes. Claude Code only. |
+| `fleet-operator` | workhorse | you | Your one contact for several repos. Starts a director per repo, passes on requests, splits work that spans repos. Claude Code only. |
+| `dev-director` | premium | you | Your one contact for a repo. Routes questions, bugs, features and specs to the right sub-agent, reports back, runs the lanes, and plans large projects. Never codes. Claude Code only. |
+| `project-lead` | workhorse | `dev-director` | Runs one workstream of an approved project: claims its issues within the slots, briefs an `implementer` for each, checks the PRs. Never codes. |
 | `pr-rescuer` | workhorse | `/rescue` | Unsticks stuck PRs and red CI. |
 | `pr-comments` | workhorse | `/loop` review lane | Drives bot and human review threads to resolved, then arms auto-merge. |
 | `pr-checks` | workhorse | `/loop` CI lane | Keeps checks green and the merge queue healthy. Head-green is not queue-green. |

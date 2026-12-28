@@ -19,7 +19,8 @@ Codex plugins carry skills, MCP servers, hooks and apps, but not agents or comma
 so the Codex payload is skills only. Its agents ship as .codex/agents/ instead.
 
 The Claude payload also takes .claude/hooks: agent-guard.py, and the hooks.json that wires
-it, because Claude Code ignores hooks in a plugin agent's own frontmatter.
+it, because Claude Code ignores hooks in a plugin agent's own frontmatter. And it takes
+.claude/workflows, which only Claude Code can run.
 
 A command with the name of a skill, such as pre-flight, stays out of the Claude payload. In a
 plugin the command would hide the skill, so nobody could load its instructions, and the skill
@@ -48,6 +49,7 @@ PLUGINS = {
         "agents": (".claude/agents", "md-files"),
         "commands": (".claude/commands", "md-files"),
         "hooks": (".claude/hooks", "files"),
+        "workflows": (".claude/workflows", "files"),
     },
     "agents-skills-cursor": {
         "skills": (".claude/skills", "skill-dirs"),

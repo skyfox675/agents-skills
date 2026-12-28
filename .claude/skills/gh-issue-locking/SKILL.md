@@ -77,6 +77,8 @@ Lock first, dispatch second — always. A sub-agent already working an unlocked 
 
 Bootstrap the `<claim-label>` label via the gh-issue-labels skill's `scripts/bootstrap-labels.sh` — do not create it inline. The script uses the same color and description as the claim/release protocol expects.
 
+`scripts/slots.py claim <N> --branch <branch> --worktree <path>` in the `orchestrating-slots` skill does all of the following in one call, checks the race, and takes a free slot. Use it for an issue that an implementer will build. For anything else, or without that script, claim by hand.
+
 Claiming is three actions that must all land — a partial lock (label without assignee, comment without label) breaks one of the three consumers and is invalid:
 
 ```bash

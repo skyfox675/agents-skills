@@ -62,7 +62,9 @@ def claude(*arguments, **options):
 
 
 def title(lane, repo):
-    return "🔄 %s: %s" % (LANES[lane][0], os.path.basename(repo))
+    """The session's title. A director isn't in LANES, so its agent name is spelled out."""
+    name = LANES[lane][0] if lane in LANES else "-".join(word.capitalize() for word in lane.split("-"))
+    return "🔄 %s: %s" % (name, os.path.basename(repo))
 
 
 def describe(session):
@@ -91,30 +93,50 @@ def runs(session, lane, repo):
     return (session["cwd"] + "/").startswith(repo + "/") or primary_checkout(session["cwd"]) == repo
 
 
-def sessions(repo):
-    """The session of each lane in this repo: the live one, else the newest."""
+def everything():
+    """Every session on this computer, also those that are over."""
     listed = claude("agents", "--json", "--all")
     try:
-        everything = json.loads(listed.stdout)
+        return json.loads(listed.stdout)
     except ValueError:
         sys.exit("can't list the sessions: " + listed.stdout.strip())
-    found = {}
+
+
+def sessions(repo, listed=None):
+    """The session of each lane in this repo: the live one, else the newest."""
+    listed, found = everything() if listed is None else listed, {}
     for lane in LANES:
-        own = [session for session in everything if runs(session, lane, repo)]
+        own = [session for session in listed if runs(session, lane, repo)]
         if own:
             found[lane] = max(own, key=lambda s: (is_live(s), s["startedAt"]))
     return found
 
 
-def settings(lane, repo, plugin_folder):
-    """The fields of the lane's agent file that Claude Code doesn't apply to a session by itself."""
-    homes = [plugin_folder] if plugin_folder else [os.path.join(h, ".claude") for h in (repo, os.path.expanduser("~"))]
+def agent_file(agent, homes):
+    """The first of these folders that has the agent, and the fields of its file that Claude Code doesn't apply to a session by itself."""
     for home in homes:
-        path = os.path.join(home, "agents", lane + ".md")
+        path = os.path.join(home, "agents", agent + ".md")
         if os.path.exists(path):
-            with open(path) as file:
-                return dict(re.findall(r'^(effort|autoCompactWindow|initialPrompt): "?(.*?)"?$', file.read(), re.M))
-    raise ValueError("no agent file in %s/.claude/agents or ~/.claude/agents; that checkout may be behind its remote" % repo)
+            with open(path, encoding="utf-8") as file:
+                return home, dict(re.findall(r'^(effort|autoCompactWindow|initialPrompt): "?(.*?)"?$', file.read(), re.M))
+    return None, None
+
+
+def own_homes(repo):
+    return [os.path.join(home, ".claude") for home in (repo, os.path.expanduser("~"))]
+
+
+def settings(lane, repo, plugin_folder):
+    fields = agent_file(lane, [plugin_folder] if plugin_folder else own_homes(repo))[1]
+    if fields is None:
+        raise ValueError("no agent file in %s/.claude/agents or ~/.claude/agents; that checkout may be behind its remote" % repo)
+    return fields
+
+
+def flags(fields):
+    """Claude Code ignores these two fields for a session started with --agent, so they go on the command line."""
+    return [part for field, flag in (("effort", "--effort"), ("autoCompactWindow", "--autocompact")) if field in fields
+            for part in (flag, fields[field])]
 
 
 def launch_command(lane, interval, repo):
@@ -125,17 +147,20 @@ def launch_command(lane, interval, repo):
         loop = "/loop %s " % (interval or default) if default else ""
         return command + ["--model", "sonnet", "--effort", "medium", loop + SPEC_PROMPTS[lane] % prefix]
     fields = settings(lane, repo, folder)
-    command += ["--agent", prefix + lane]
-    if "effort" in fields:
-        command += ["--effort", fields["effort"]]
-    if "autoCompactWindow" in fields:
-        command += ["--autocompact", fields["autoCompactWindow"]]
+    command += ["--agent", prefix + lane] + flags(fields)
     own = re.match(r"/loop (\w+) start", fields.get("initialPrompt", ""))
     if own and not name:  # Claude Code ignores initialPrompt in a plugin's agent
         if interval not in (None, own.group(1)):
             raise ValueError("it starts its own loop every %s; change initialPrompt in its agent file" % own.group(1))
         return command
     return command + ["/loop %s start" % (interval or default)]
+
+
+def launch(command, folder):
+    """Start a background session: its id, or None and what claude said instead."""
+    output = claude(*command, cwd=folder).stdout.strip()
+    started = re.search(r"backgrounded · (\w+)", output)
+    return started and started.group(1), output
 
 
 def start(wanted, repo):
@@ -145,12 +170,11 @@ def start(wanted, repo):
             print("%s: already %s" % (lane, describe(running[lane])))
             continue
         try:
-            output = claude(*launch_command(lane, interval, repo), cwd=repo).stdout.strip()
+            started, output = launch(launch_command(lane, interval, repo), repo)
         except ValueError as reason:
-            output = str(reason)
-        started = re.search(r"backgrounded · (\w+)", output)
+            started, output = None, str(reason)
         failed |= not started
-        print("%s: %s" % (lane, "started " + started.group(1) if started else "NOT started: " + output))
+        print("%s: %s" % (lane, "started " + started if started else "NOT started: " + output))
     return failed
 
 

@@ -139,11 +139,23 @@ class AgentTools(unittest.TestCase):
         if re.search(r"\bload(ing)?\b", body, re.I) or "`humanizer`" in body:
             self.assertIn("Skill", tools)
 
-    def test_the_director_can_only_route(self):
-        tools = re.search(r"^tools: (.*)$", source("dev-director"), re.M).group(1).split(", ")
-        self.assertEqual({"Edit", "Write", "NotebookEdit"} & set(tools), set())
-        self.assertLessEqual({"Agent", "SendMessage", "AskUserQuestion"}, set(tools))
-        self.assertIn("dev-director", guard.ROUTERS)
+    def test_directors_can_only_route(self):
+        needed = {"fleet-operator": {"SendMessage", "AskUserQuestion", "ListAgents"}, "project-lead": {"Agent", "SendMessage"},
+                  "dev-director": {"Agent", "SendMessage", "AskUserQuestion", "Workflow"}}
+        self.assertEqual(guard.ROUTERS, set(needed))
+        for name, least in needed.items():
+            tools = set(re.search(r"^tools: (.*)$", source(name), re.M).group(1).split(", "))
+            self.assertEqual({"Edit", "Write", "NotebookEdit"} & tools, set(), name)
+            self.assertLessEqual(least, tools, name)
+        self.assertNotIn("Agent", re.search(r"^tools: (.*)$", source("fleet-operator"), re.M).group(1).split(", "), "directors are sessions")
+
+    @for_each_agent
+    def test_guard_sees_the_calls_that_start_builders(self, name, fields, tools, body):
+        """A rule in the guard does nothing unless the agent's hook also fires for that tool."""
+        matcher = re.search(r'PreToolUse:\n    - matcher: "(.*)"', source(name))
+        starts = (guard.ROUTERS | guard.DISPATCHERS | {"implementer"}) & {name}
+        for tool in {"Agent", "Workflow"} & set(tools) if starts else ():
+            self.assertIn(tool, matcher.group(1).split("|"))
 
     @for_each_agent
     def test_named_operating_skills_exist(self, name, fields, tools, body):

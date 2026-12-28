@@ -22,6 +22,7 @@ Parse them as:
 - A **rescue slot** is held for inbound incidents: CI failures on owned PRs, bot-review thread sweeps, DIRTY/stuck PRs, deployment or smoke-check failures. Dedicated: never backfill rescue capacity with dev work just because it's idle — rescue capacity exists so a queue incident never waits behind feature work.
 - A **flex slot** works in both directions: fill it with dev work when the pipeline is healthy, but it is the first capacity reclaimed when incidents exceed rescue capacity — preempt its dev dispatch only if the work isn't yet near a push (otherwise let it finish, then convert). Flex slots are also the first to go idle under backpressure.
 - A slot is held from claim-lock placement until the linked PR closes. If the `pr-checks` and `pr-comments` lanes run on this repo, it frees as soon as the PR is open and verified, because they take over from there. Assume they don't run unless the operator or the project's CLAUDE.md says so. Existing in-flight work you own counts against today's slots — reconcile before dispatching anything new.
+- **Dev and flex slots are the repo's one count of implementers**, shared with `pr-dispatcher` and a director's projects. On GitHub, record dev + flex with `slots.py set <n>` if the operator gave a number (it stays until `slots.py reset`), and claim each issue with `slots.py claim`, which refuses when no slot is free. The script is in the orchestrating-slots skill; its `references/shared-slots.md` explains it. With Jira, count by hand.
 
 ## Steps
 

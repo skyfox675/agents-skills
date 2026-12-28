@@ -52,6 +52,7 @@ Look these up yourself, then show them together in one question: right, or what 
 | `ci-workflow`, `deploy-workflow` | the workflow files, or the CI tool's own file |
 | `required-checks` | the branch rules |
 | `local-gate` | the one command that runs lint, types and tests, from `package.json`, the `Makefile` or the contributor guide |
+| `slot-count` | ask: how many agents may build at the same time? Suggest 3 for a laptop |
 | `jira-project-key`, `jira-site` | only with Jira: keys in recent branches and commits, else ask |
 | `specs-dir` | the folder with requirement specs, if there is one |
 
