@@ -26,7 +26,9 @@ DISPATCHERS = {"pr-dispatcher", "project-lead"}  # they start implementers, each
 GUARDED = PUSHERS | READERS | ROUTERS | DISPATCHERS | {"branch-ff"}
 
 PASS_ON = "this agent only routes. Give the work to a sub-agent, or leave it to its lane."
-SLOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "orchestrating-slots", "scripts", "slots.py")
+HERE = os.path.dirname(os.path.abspath(__file__))
+SLOTS = os.path.join(HERE, "..", "skills", "orchestrating-slots", "scripts", "slots.py")
+BUILD = os.path.join(HERE, "..", "workflows", "build-issues.js")
 
 SHELLS = {"bash", "sh", "zsh", "dash"}
 PRINTERS = {"echo", "printf", "grep", "rg"}  # their arguments are text, not a command
@@ -268,20 +270,56 @@ def slots_problem(issues):
     return "no implementer without a slot: %s." % done.stderr.strip() if done.returncode == 1 else None
 
 
+def text_of(path):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    except (OSError, ValueError):
+        return None
+
+
+def saved_workflow(name):
+    """The text of a saved workflow. Claude Code goes by the name in its meta, not by the file's name."""
+    for home in (os.environ.get("CLAUDE_PROJECT_DIR") or ".", os.path.expanduser("~")):
+        folder = os.path.join(home, ".claude", "workflows")
+        for file in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            text = text_of(os.path.join(folder, file)) or ""
+            if re.search(r"""\bname:\s*(['"`])%s\1""" % re.escape(name), text):
+                return text
+    return ""
+
+
+def workflow_problem(tool_input):
+    """Only build-issues may start implementers, and only for claimed issues that fit the slots."""
+    name = str(tool_input.get("name") or "").split(":")[-1]
+    scripts = [str(tool_input.get("script") or "")]
+    if tool_input.get("scriptPath"):  # also how a run is resumed: Claude Code keeps a copy of each run's script
+        scripts.append(text_of(str(tool_input["scriptPath"])))
+        if scripts[-1] is None:
+            return "this workflow's script can't be read, so nobody can tell whether it keeps to the slots."
+    if name and name != "build-issues":
+        scripts.append(saved_workflow(name))
+    own = text_of(BUILD)
+    if any(script != own and re.search("implementer|build-issues", script) for script in scripts):
+        return "implementers in a workflow run only through build-issues, which keeps to the slots."
+    if name != "build-issues" and own not in scripts:
+        return None
+    try:
+        wanted = tool_input.get("args") or {}
+        wanted = json.loads(wanted) if isinstance(wanted, str) else wanted
+        issues = [str(one["issue"]) for one in wanted["issues"]]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        issues = [""]
+    if not all(re.fullmatch(r"#?[0-9]+|[A-Z][A-Z0-9_]*-[0-9]+", issue) for issue in issues):
+        return "build-issues needs args with slots and issues, as the directing-projects skill shows."
+    on_github = [issue.lstrip("#") for issue in issues if "-" not in issue]
+    return slots_problem(on_github) if on_github else None  # slots.py can't read Jira
+
+
 def spawn_problem(agent, tool, tool_input):
     """An implementer needs a claimed issue and a free slot, whichever way it is started."""
     if tool == "Workflow":
-        if "implementer" in str(tool_input.get("script", "")):
-            return "implementers in a workflow run only through build-issues, which keeps to the slots."
-        if str(tool_input.get("name", "")).split(":")[-1] != "build-issues":
-            return None
-        try:
-            wanted = tool_input.get("args") or {}
-            wanted = json.loads(wanted) if isinstance(wanted, str) else wanted
-            issues = [str(one["issue"]).lstrip("#") for one in wanted["issues"]]
-        except (ValueError, KeyError, TypeError, AttributeError):
-            return "build-issues needs args with slots and issues, as the directing-projects skill shows."
-        return slots_problem(issues) if all(issue.isdigit() for issue in issues) else None  # Jira keys: nothing to ask
+        return workflow_problem(tool_input)
     if str(tool_input.get("subagent_type", "")).split(":")[-1] != "implementer":
         return None
     if agent == "implementer":

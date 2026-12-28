@@ -77,14 +77,17 @@ def limit(names):
 
 
 def markers(names, comments):
-    """Each operator's active lock: login -> (time, branch). A release ends that operator's lock."""
+    """Each operator's active lock: login -> its fields. A release ends that operator's lock.
+
+    Anyone can comment on a public repo, so a lock counts only for the login that wrote the comment."""
     active = {}
     for comment in comments:
         body, author = comment["body"], (comment.get("author") or {}).get("login", "")
         found = re.search(r"<!-- %s (.*?) -->" % re.escape(names["lock-marker"]), body)
         if found:
             fields = dict(pair.split("=", 1) for pair in found.group(1).split() if "=" in pair)
-            active[fields.get("operator", author)] = fields
+            if fields.get("operator", author) == author:
+                active[author] = fields
         elif body.startswith("Session lock released"):
             active.pop(author, None)
     return active
@@ -139,9 +142,12 @@ def when(text):
 
 
 def lost_race(names, me, issue):
-    """The other operator whose claim came first, if one claimed at the same time."""
-    active = markers(names, gh_json("issue", "view", str(issue), "--json", "comments")["comments"])
-    claims = sorted((when(lock.get("at", "")), login) for login, lock in active.items())
+    """The other operator whose claim came first, if one claimed at the same time.
+
+    A real claim also assigns the issue, which only a collaborator can do. A comment alone is no claim."""
+    seen = gh_json("issue", "view", str(issue), "--json", "comments,assignees")
+    assigned = {person["login"] for person in seen["assignees"]} | {me}
+    claims = sorted((when(lock.get("at", "")), login) for login, lock in markers(names, seen["comments"]).items() if login in assigned)
     mine = next((at for at, login in claims if login == me), datetime.datetime.min)
     recent = [login for at, login in claims if at > datetime.datetime.min and mine - at < RACE]
     return recent[0] if recent and recent[0] != me else None

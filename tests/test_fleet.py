@@ -94,6 +94,22 @@ class Fleet(unittest.TestCase):
         self.assertEqual(self.called(), [[self.repo("notes"), "--bg", "--name", "🔄 Handbook-Director: notes", "--agent", "handbook-director",
                                           "--effort", "high", "--autocompact", "200000", "start"]])
 
+    def test_no_field_can_become_an_option_of_claude(self):
+        """Else "say": "--dangerously-skip-permissions" would start a director without permission checks."""
+        flag, folder = "--dangerously-skip-permissions", self.repo("library-app")
+        with open(os.path.join(folder, ".claude", "agents", flag + ".md"), "w") as file:
+            file.write("---\nname: x\n---\nx\n")
+        os.makedirs(os.path.join(self.folder, ".claude"))
+        for field, value in (("say", flag), ("say", "  -p x"), ("say", [flag]), ("agent", flag), ("agent", "../agents/dev-director"), ("agent", 3)):
+            with open(os.path.join(self.folder, ".claude", "fleet.json"), "w") as file:
+                json.dump({"directors": {"app": {"folder": "library-app", field: value}}}, file)
+            for script in (SCRIPT, PLUGIN):
+                self.assertIn("app: NOT started: " + field, self.fleet("start", "app", script=script, code=1), value)
+        self.fleet("remove", "app")
+        self.assertIn("say", self.fleet("add", "app", "library-app", "--say=" + flag, code=1))
+        self.assertIn("agent", self.fleet("add", "app", "library-app", "--agent=" + flag, code=1))
+        self.assertEqual(self.called(), [])
+
     def test_never_starts_a_director_twice(self):
         """One that has nothing to do is listed as done, and still answers."""
         self.fleet("add", "app", "library-app")

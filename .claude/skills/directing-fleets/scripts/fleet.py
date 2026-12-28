@@ -83,8 +83,18 @@ def describe(session):
     return state + (", %d days old" % days if is_up(session) and days >= OLD else "")
 
 
+def check(director):
+    """Both fields end up on claude's command line, where a leading dash would make them an option."""
+    name, say = agent(director), director.get("say", "")
+    if not isinstance(name, str) or not re.fullmatch(r"\w[\w-]*", name):
+        raise ValueError("agent must be the agent's own name, without a plugin in front")
+    if not isinstance(say, str) or say.strip().startswith("-"):
+        raise ValueError("say must be a text that doesn't start with a dash")
+
+
 def command(director):
     """Find the agent the way Claude Code does: the repo's own, the user's own, then this plugin's."""
+    check(director)
     folder, name = place(director), agent(director)
     if not os.path.isdir(folder):
         raise ValueError("there is no folder " + folder)
@@ -93,7 +103,7 @@ def command(director):
     if fields is None:
         raise ValueError("no agent called %s in %s/.claude/agents or ~/.claude/agents" % (name, folder))
     from_plugin = plugin and home == plugin_folder
-    words = director.get("say", "")
+    words = director.get("say", "").strip()
     if from_plugin or "initialPrompt" not in fields:  # else Claude Code puts the agent's own first words before ours
         words = ("start " + words).strip()
     return ["--bg", "--name", lanes.title(name, folder), "--agent", "%s:%s" % (plugin, name) if from_plugin else name,
@@ -149,10 +159,12 @@ def status(directors):
 def add(wanted, directors):
     if not re.fullmatch(r"[\w.-]+", wanted.name) or wanted.name == "all":
         sys.exit("a name is one word, such as library-app")
-    if not re.fullmatch(r"[\w-]+", wanted.agent or "dev-director"):
-        sys.exit("--agent is the agent's own name, without a plugin in front")
     director = {"folder": wanted.folder}
     director.update({key: getattr(wanted, key) for key in ("agent", "owns", "say") if getattr(wanted, key)})
+    try:
+        check(director)
+    except ValueError as reason:
+        sys.exit(str(reason))
     if not os.path.isdir(place(director)):
         sys.exit("there is no folder " + place(director))
     twin = next((name for name, other in directors.items()

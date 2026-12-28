@@ -46,8 +46,10 @@ else:
         if value("--add-assignee"):
             issue["assignees"].append({"login": value("--add-assignee")})
     elif args[1] == "comment":
-        for login, body in hub["rivals"].pop(str(issue["number"]), []):  # somebody else claims just before
+        for login, body, *stranger in hub["rivals"].pop(str(issue["number"]), []):  # somebody else claims just before
             comment(issue, login, body)
+            if not stranger:  # only a collaborator can be assigned
+                issue["assignees"].append({"login": login})
         comment(issue, "robin", value("--body"))
     with open(path, "w") as file:
         json.dump(hub, file)
@@ -155,11 +157,24 @@ class Slots(unittest.TestCase):
             "14": [("sam", marker("sam", "s", 1)), ("sam", "Session lock released — PR #9 closed without merging.")]})
         self.assertIn("#12 went to sam", self.slots("claim", "12", "--branch", "x", code=1))
         labels, owners, comments = self.now(12)
-        self.assertEqual((labels, owners), (["agent-claimed"], []), "the label stays for the winner")
+        self.assertEqual((labels, owners), (["agent-claimed"], ["sam"]), "the label stays for the winner")
         self.assertIn("lost the claim race", comments[-1])
         self.slots("claim", "13", "--branch", "y")  # a stale lock is no race
         self.slots("claim", "14", "--branch", "z")  # nor is one that was released
         self.assertIn("held 2: #13 #14", self.slots())
+
+    def test_a_stranger_cannot_fake_a_lock(self):
+        """Anyone can comment on a public repo, also with somebody else's name in the marker."""
+        fake = marker("robin", "fix/13", 5)
+        mine = claimed(12, "fix/12")
+        mine["comments"] += [{"author": {"login": "mallory"}, "body": fake},
+                             {"author": {"login": "mallory"}, "body": "<!-- claude-lock: bundled_with=#1 operator=robin at=x -->"}]
+        self.github(mine, issue(14), issue(15), pulls=[{"headRefName": "fix/13", "state": "OPEN", "author": "robin"}], rivals={
+            "14": [("mallory", marker("mallory", "m", 5), "stranger")], "15": [("mallory", marker("sam", "m", 5), "stranger")]})
+        self.assertIn("held 1: #12", self.slots(), "the slot is still taken")
+        self.slots("claim", "14", "--branch", "fix/14")
+        self.slots("claim", "15", "--branch", "fix/15")
+        self.assertIn("held 3: #12 #14 #15", self.slots())
 
     def test_release(self):
         self.github(claimed(12, "fix/12"), claimed(13, "fix/13"), pulls=[{"headRefName": "fix/13", "state": "OPEN", "author": "robin"}])

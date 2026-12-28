@@ -135,7 +135,7 @@ Every lane except `pr-cleanup` and `branch-ff`, plus `implementer`, `pr-rescuer`
 | `branch-ff` | anything but a fast-forward |
 | `fleet-operator`, `dev-director`, `project-lead` | commits, pushes, new issues and PRs, merging |
 | `project-lead`, `pr-dispatcher` | starting an `implementer` without a claimed issue, or beyond the slots |
-| `dev-director` | also starting an `implementer` itself, and a `build-issues` run with an unclaimed issue or beyond the slots |
+| `dev-director` | also starting an `implementer` itself, a `build-issues` run with an unclaimed issue or beyond the slots, and any other workflow that starts implementers |
 | `reviewer` | approving a PR, commits, pushes, and writes outside its own notes |
 | `diagnostician` | AWS calls that change something or read a secret, commits, pushes, new PRs |
 

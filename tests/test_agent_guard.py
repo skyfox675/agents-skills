@@ -223,7 +223,39 @@ class AgentGuard(unittest.TestCase):
         for args in (None, {}, {"issues": 3}, "not json"):
             self.assertIn("needs args", guard.problem("dev-director", "Workflow", {"name": "build-issues", "args": args}))
 
+    def test_no_way_around_the_slots_in_a_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def write(name, text):
+                path = os.path.join(folder, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as file:
+                    file.write(text)
+                return path
+            with open(os.path.join(ROOT, ".claude", "workflows", "build-issues.js")) as file:
+                copy = write("scripts/build-issues-wf_1.js", file.read())  # where Claude Code keeps the script of a run
+            builds = write("own.js", "agent('x', {agentType: 'implementer'})")
+            looks = write("look.js", "agent('look')")
+            write(".claude/workflows/all.js", "export const meta = { name: 'build-all' }\nagent('x', {agentType: 'implementer'})")
+            write(".claude/workflows/look.js", "export const meta = { name: 'look' }\nagent('look')")
+            slots = write("slots.py", "import sys; sys.exit('12' in sys.argv[2:] and 'claim #12 first')")
+            args = {"slots": 1, "issues": [{"issue": "#12"}]}
+            blocked = [{"scriptPath": builds}, {"scriptPath": os.path.join(folder, "gone.js")}, {"scriptPath": builds, "name": "look"},
+                       {"scriptPath": copy, "args": args}, {"scriptPath": copy}, {"name": "build-all"},
+                       {"script": "await workflow('build-issues', args)"}, {"script": "agent('look')", "name": "build-issues", "args": args},
+                       {"name": "build-issues", "args": {"slots": 2, "issues": [{"issue": "#12"}, {"issue": "LIB-1"}]}},
+                       {"name": "build-issues", "args": {"slots": 1, "issues": [{"issue": "12 "}]}}]
+            free = [{"scriptPath": looks}, {"name": "look"}, {"name": "deep-research"}, {"script": "agent('look')"},
+                    {"scriptPath": copy, "resumeFromRunId": "wf_abc123", "args": {"slots": 1, "issues": [{"issue": "#13"}]}},
+                    {"name": "build-issues", "args": {"slots": 1, "issues": [{"issue": "LIB-1"}]}}]
+            with unittest.mock.patch.object(guard, "SLOTS", slots), unittest.mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": folder, "HOME": folder}):
+                for call in blocked:
+                    self.assertTrue(guard.problem("dev-director", "Workflow", call), call)
+                for call in free:
+                    self.assertIsNone(guard.problem("dev-director", "Workflow", call), call)
+
     def test_the_slot_script_is_where_the_guard_looks(self):
+        for root in (os.path.join(ROOT, ".claude"), os.path.join(ROOT, "plugins", "agents-skills")):
+            self.assertTrue(os.path.exists(os.path.join(root, "workflows", "build-issues.js")))
         self.assertTrue(os.path.exists(guard.SLOTS))
         self.assertTrue(os.path.exists(os.path.join(ROOT, "plugins", "agents-skills", "skills", "orchestrating-slots", "scripts", "slots.py")))
 
